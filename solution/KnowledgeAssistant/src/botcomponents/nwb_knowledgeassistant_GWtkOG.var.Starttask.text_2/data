@@ -1,0 +1,4 @@
+kind: AgentVariable
+name: Starttask.text_2
+type: "{\"type\":\"string\"}"
+defaultValue: =System.User.Email

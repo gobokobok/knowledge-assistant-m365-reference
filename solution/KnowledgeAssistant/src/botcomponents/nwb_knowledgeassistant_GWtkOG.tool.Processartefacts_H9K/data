@@ -1,0 +1,15 @@
+kind: WorkflowTool
+workflowId: edbe38fe-bc89-671a-a37d-518e056e8d6e
+toolInputs:
+  - name: text
+    displayName: TaskId
+    description: TaskId of the task whose case card was just submitted, e.g. T-2026-02.
+
+toolOutputs:
+  - name: text
+    displayName: Message
+
+connectionProperties:
+  $kind: ConnectionProperties
+  diagnostics:
+  mode: Invoker

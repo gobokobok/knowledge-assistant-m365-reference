@@ -1,0 +1,812 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_agentnode": {
+        "api": {
+          "name": "shared_agentnode"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedagentnode_e1c0450f"
+        },
+        "runtimeSource": "invoker"
+      },
+      "shared_wordonlinebusiness": {
+        "api": {
+          "name": "shared_wordonlinebusiness"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedwordonlinebusiness_25f141f3"
+        },
+        "runtimeSource": "invoker"
+      },
+      "shared_sharepointonline": {
+        "api": {
+          "name": "shared_sharepointonline"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "nwb_sharedsharepointonline_45c8c"
+        },
+        "runtimeSource": "invoker"
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "KB Site (nwb_KBSite)": {
+          "defaultValue": "https://<tenant>.sharepoint.com/sites/knowledge-hub",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_KBSite"
+          }
+        },
+        "Task Types list (nwb_TaskTypeslist)": {
+          "defaultValue": "Task Types",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskTypeslist"
+          }
+        },
+        "Task Register list (nwb_TaskRegisterlist)": {
+          "defaultValue": "Task Register",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskRegisterlist"
+          }
+        },
+        "Templates library (nwb_Templateslibrary)": {
+          "defaultValue": "Templates",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_Templateslibrary"
+          }
+        },
+        "Task Workspaces library (nwb_TaskWorkspaceslibrary)": {
+          "defaultValue": "Task Workspaces",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskWorkspaceslibrary"
+          }
+        },
+        "Card Drafts library (nwb_CardDrafts)": {
+          "defaultValue": "Card Drafts",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_CardDrafts"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "TaskId",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "TaskId of the task whose case card was just submitted, e.g. T-2026-02."
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Find_pending_draft": {
+          "type": "OpenApiConnection",
+          "description": "Finds the submitted case card draft for this TaskId whose code cards are still pending.",
+          "runAfter": {},
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Card Drafts library (nwb_CardDrafts)'), '''', '''''')}')/items?$filter=TaskId eq '@{replace(trim(coalesce(triggerBody()?['text'], '')), '''', '''''')}' and ArtefactStatus eq 'Pending'&$select=Id,Title,TaskId,TaskType,SensitivityLabel,Artefacts,FileRef,Owner/Title,Owner/EMail&$expand=Owner&$orderby=Created desc&$top=1",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Finds the submitted case card draft for this TaskId whose code cards are still pending."
+          }
+        },
+        "Check_draft_found": {
+          "type": "If",
+          "runAfter": {
+            "Find_pending_draft": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "equals": [
+              "@empty(body('Find_pending_draft')?['value'])",
+              true
+            ]
+          },
+          "actions": {
+            "Reply_nothing_pending": {
+              "type": "Response",
+              "kind": "Skills",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 200,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-content-hint": "TEXT",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                },
+                "body": {
+                  "text": "@concat('There are no pending artefacts for ', trim(coalesce(triggerBody()?['text'], '')), '. Submit the case card with the confirmed artefacts first.')"
+                }
+              },
+              "description": "Tells the agent there is nothing to prepare.",
+              "metadata": {
+                "description": "Tells the agent there is nothing to prepare."
+              }
+            },
+            "Stop_nothing_pending": {
+              "type": "Terminate",
+              "runAfter": {
+                "Reply_nothing_pending": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "description": "Ends the run after the reply.",
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "description": "Stops if no submitted draft with pending code cards exists for the TaskId.",
+          "metadata": {
+            "description": "Stops if no submitted draft with pending code cards exists for the TaskId."
+          }
+        },
+        "Read_artefact_list": {
+          "type": "Compose",
+          "inputs": "@json(coalesce(first(body('Find_pending_draft')?['value'])?['Artefacts'], '[]'))",
+          "runAfter": {
+            "Check_draft_found": [
+              "Succeeded"
+            ]
+          },
+          "description": "The confirmed artefacts stored on the draft by Submit case card.",
+          "metadata": {
+            "description": "The confirmed artefacts stored on the draft by Submit case card."
+          }
+        },
+        "Find_code_files": {
+          "type": "Query",
+          "runAfter": {
+            "Read_artefact_list": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "from": "@outputs('Read_artefact_list')",
+            "where": "@equals(item()?['action'], 'code card')"
+          },
+          "description": "Only the files that become code cards (.sql, .ipynb); slides are linked, not converted.",
+          "metadata": {
+            "description": "Only the files that become code cards (.sql, .ipynb); slides are linked, not converted."
+          }
+        },
+        "Reply_to_agent": {
+          "type": "Response",
+          "kind": "Skills",
+          "runAfter": {
+            "Find_code_files": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "statusCode": 200,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "Message",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true
+                }
+              }
+            },
+            "body": {
+              "text": "@{concat('Preparing ', string(length(body('Find_code_files'))), ' code card(s) for ', trim(coalesce(triggerBody()?['text'], '')), '. They are attached to the same approval request; the approver sees them within a few minutes.')}"
+            }
+          },
+          "description": "Replies at once so the agent is not kept waiting; the code cards are prepared in the steps below.",
+          "metadata": {
+            "description": "Replies at once so the agent is not kept waiting; the code cards are prepared in the steps below."
+          }
+        },
+        "Find_Card_Drafts_library": {
+          "type": "OpenApiConnection",
+          "description": "Folder address of Card Drafts (display name from the environment variable).",
+          "runAfter": {
+            "Reply_to_agent": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Card Drafts library (nwb_CardDrafts)'), '''', '''''')}')/RootFolder?$select=ServerRelativeUrl",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Folder address of Card Drafts (display name from the environment variable)."
+          }
+        },
+        "For_each_code_file": {
+          "type": "Foreach",
+          "foreach": "@body('Find_code_files')",
+          "runAfter": {
+            "Find_Card_Drafts_library": [
+              "Succeeded"
+            ]
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "repetitions": 1
+            }
+          },
+          "actions": {
+            "Get_file_content": {
+              "type": "OpenApiConnection",
+              "runAfter": {},
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "GetFileContentByPath",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "path": "@replace(items('For_each_code_file')?['path'], uriPath(parameters('KB Site (nwb_KBSite)')), '')",
+                  "inferContentType": false
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "description": "Reads the code file from the task folder.",
+              "metadata": {
+                "description": "Reads the code file from the task folder."
+              }
+            },
+            "Read_file_text": {
+              "type": "Compose",
+              "inputs": "@base64ToString(body('Get_file_content')?['$content'])",
+              "runAfter": {
+                "Get_file_content": [
+                  "Succeeded"
+                ]
+              },
+              "description": "The file as text.",
+              "metadata": {
+                "description": "The file as text."
+              }
+            },
+            "Split_sql_statements": {
+              "type": "Select",
+              "runAfter": {
+                "Read_file_text": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@if(equals(items('For_each_code_file')?['type'], 'sql'), split(replace(outputs('Read_file_text'), decodeUriComponent('%0D%0A'), decodeUriComponent('%0A')), concat(';', decodeUriComponent('%0A'))), json('[]'))",
+                "select": {
+                  "kind": "code",
+                  "text": "@concat(trim(item()), ';')"
+                }
+              },
+              "description": ".sql: one block per statement, split only at a ';' that ends a line (comments with ';' stay whole), ';' kept.",
+              "metadata": {
+                "description": ".sql: one block per statement, split only at a ';' that ends a line (comments with ';' stay whole), ';' kept."
+              }
+            },
+            "Split_notebook_cells": {
+              "type": "Select",
+              "runAfter": {
+                "Split_sql_statements": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@if(equals(items('For_each_code_file')?['type'], 'ipynb'), json(outputs('Read_file_text'))?['cells'], json('[]'))",
+                "select": {
+                  "kind": "@item()?['cell_type']",
+                  "text": "@trim(if(startsWith(string(item()?['source']), '['), join(item()?['source'], ''), string(item()?['source'])))"
+                }
+              },
+              "description": ".ipynb: markdown cells are descriptions, code cells are snippets, in notebook order.",
+              "metadata": {
+                "description": ".ipynb: markdown cells are descriptions, code cells are snippets, in notebook order."
+              }
+            },
+            "Keep_non_empty_blocks": {
+              "type": "Query",
+              "runAfter": {
+                "Split_notebook_cells": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@union(body('Split_sql_statements'), body('Split_notebook_cells'))",
+                "where": "@and(not(empty(item()?['text'])), not(equals(item()?['text'], ';')))"
+              },
+              "description": "Drops empty blocks (e.g. after the last semicolon).",
+              "metadata": {
+                "description": "Drops empty blocks (e.g. after the last semicolon)."
+              }
+            },
+            "Describe_and_redact_code": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "body/definition": {
+                    "components": [],
+                    "environmentVariables": [],
+                    "flows": [],
+                    "dataverseTableSearchs": [],
+                    "dataverseTableSearchGlossaryConfigurations": [],
+                    "dataverseTableSearchEntityConfigurations": [],
+                    "dataverseTableSearchEntityColumnSynonyms": [],
+                    "connectionReferences": [],
+                    "connectorDefinitions": [],
+                    "aIModelDefinitions": [],
+                    "aIPluginOperations": [],
+                    "connectedAgentDefinitions": [],
+                    "componentCollections": [],
+                    "connectedBots": [],
+                    "diagnostics": [],
+                    "entity": {
+                      "authorizedSecurityGroupIds": [],
+                      "supportedLanguages": [],
+                      "diagnostics": [],
+                      "schemaName": "workflow_agentnode",
+                      "language": 1033,
+                      "accessControlPolicy": "Any",
+                      "authenticationMode": "Integrated",
+                      "authenticationTrigger": "Always",
+                      "synchronizationStatus": {
+                        "graphDriveItems": [],
+                        "diagnostics": [],
+                        "lastPublishedDetails": {
+                          "diagnosticDetails": [],
+                          "diagnostics": [],
+                          "authenticationMode": "Integrated",
+                          "$kind": "SuccessfulPublishResultDetails"
+                        },
+                        "$kind": "BotSynchronizationDetails"
+                      },
+                      "configuration": {
+                        "categories": [],
+                        "channels": [],
+                        "settings": {},
+                        "memoryParameters": [],
+                        "diagnostics": [],
+                        "recognizer": {
+                          "diagnostics": [],
+                          "$kind": "CLICopilotRecognizer"
+                        },
+                        "agentSettings": {
+                          "conversationStarters": [],
+                          "diagnostics": [],
+                          "model": {
+                            "diagnostics": [],
+                            "series": "GPT56Reasoning",
+                            "$kind": "ModelConfig"
+                          },
+                          "instructions": {
+                            "segments": [],
+                            "diagnostics": [],
+                            "$kind": "Instructions"
+                          },
+                          "output": {
+                            "diagnostics": [],
+                            "schema": "{\"type\":\"object\",\"properties\":{\"summary\":{\"type\":\"string\",\"description\":\"Two or three sentences on what the file does.\"},\"snippets\":{\"type\":\"string\",\"description\":\"The snippets as a JSON list: [{\\\"title\\\": \\\"...\\\", \\\"description\\\": \\\"...\\\", \\\"code\\\": \\\"...\\\"}]\"}},\"required\":[\"summary\",\"snippets\"]}",
+                            "$kind": "StructuredAgentOutput"
+                          },
+                          "$kind": "AgentSettings"
+                        },
+                        "$kind": "BotConfiguration"
+                      },
+                      "$kind": "BotEntity"
+                    },
+                    "$kind": "BotDefinition"
+                  },
+                  "body/message": "You turn source code from a bank analytics task into a code card for a knowledge library.\n\nFile: @{items('For_each_code_file')?['name']} (type: @{items('For_each_code_file')?['type']})\n\nThe blocks below are in file order, as a JSON list. A block with kind \"markdown\" describes the code that follows it; a block with kind \"code\" is code.\n\nBlocks:\n@{string(body('Keep_non_empty_blocks'))}\n\nFor every code block that is not empty, return one snippet:\n- title: at most 8 words.\n- description: one or two sentences on purpose, inputs and outputs. Use the markdown blocks before it as context.\n- code: the code block verbatim.\nA long code block (for example one SQL query with several CTEs) may be split into several snippets, one per logical part, as long as the parts together are the block verbatim.\nA long code block (for example one SQL query with several CTEs) may be split into several snippets, one per logical part, as long as the parts together are the block verbatim.\n\nRedaction rules (apply to code and descriptions):\n- Replace passwords, secrets, tokens, API keys and credentials (also inside connection strings) with [REDACTED].\n- Replace customer-level identifiers (customer IDs, account numbers, personal codes) with [REDACTED].\n- Change nothing else in the code: keep every line, comment, space and line break.\n\nAlso return summary: two or three sentences on what the file does as a whole.\n\nReturn summary as text and snippets as a JSON list in this shape:\n[{\"title\": \"...\", \"description\": \"...\", \"code\": \"...\"}]"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_agentnode",
+                  "connectionName": "shared_agentnode",
+                  "operationId": "InvokeDefinition"
+                }
+              },
+              "runAfter": {
+                "Keep_non_empty_blocks": [
+                  "Succeeded"
+                ]
+              },
+              "description": "AI step (Copilot credits): describes each snippet and redacts secrets and customer-level IDs; code otherwise verbatim.",
+              "metadata": {
+                "description": "AI step (Copilot credits): describes each snippet and redacts secrets and customer-level IDs; code otherwise verbatim."
+              }
+            },
+            "Read_agent_output": {
+              "type": "Compose",
+              "inputs": "@coalesce(body('Describe_and_redact_code')?['structuredOutput'], body('Describe_and_redact_code')?['output'], body('Describe_and_redact_code')?['result'], body('Describe_and_redact_code'))",
+              "runAfter": {
+                "Describe_and_redact_code": [
+                  "Succeeded"
+                ]
+              },
+              "description": "The Agent step's structured output (summary, snippets).",
+              "metadata": {
+                "description": "The Agent step's structured output (summary, snippets)."
+              }
+            },
+            "Read_snippets": {
+              "type": "Compose",
+              "inputs": "@if(startsWith(trim(string(coalesce(outputs('Read_agent_output')?['snippets'], ''))), '['), json(string(outputs('Read_agent_output')?['snippets'])), json('[]'))",
+              "runAfter": {
+                "Read_agent_output": [
+                  "Succeeded"
+                ]
+              },
+              "description": "The snippets as a list.",
+              "metadata": {
+                "description": "The snippets as a list."
+              }
+            },
+            "Build_snippet_texts": {
+              "type": "Select",
+              "runAfter": {
+                "Read_snippets": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@outputs('Read_snippets')",
+                "select": "@concat('■ ', item()?['title'], decodeUriComponent('%0A'), item()?['description'], decodeUriComponent('%0A'), decodeUriComponent('%0A'), item()?['code'])"
+              },
+              "description": "One text block per snippet: title, description, verbatim code.",
+              "metadata": {
+                "description": "One text block per snippet: title, description, verbatim code."
+              }
+            },
+            "Build_code_card_name": {
+              "type": "Compose",
+              "inputs": "@concat('Code card – ', trim(coalesce(triggerBody()?['text'], '')), ' – ', items('For_each_code_file')?['name'], '.docx')",
+              "runAfter": {
+                "Build_snippet_texts": [
+                  "Succeeded"
+                ]
+              },
+              "description": "Code card file name, the same as the link in the case card's artefact index.",
+              "metadata": {
+                "description": "Code card file name, the same as the link in the case card's artefact index."
+              }
+            },
+            "Fill_draft_code_card": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "source": "sites/<tenant>.sharepoint.com,<site-id>,<web-id>",
+                  "file": "<template-file-id>",
+                  "drive": "<drive-id>",
+                  "dynamicFileSchema/2001": "@{concat('Code card: ', trim(coalesce(triggerBody()?['text'], '')), ' · ', items('For_each_code_file')?['name'])}",
+                  "dynamicFileSchema/2002": "@{concat('Code card: ', trim(coalesce(triggerBody()?['text'], '')), ' · ', items('For_each_code_file')?['name'])}",
+                  "dynamicFileSchema/2003": "@{trim(coalesce(triggerBody()?['text'], ''))}",
+                  "dynamicFileSchema/2004": "@{first(body('Find_pending_draft')?['value'])?['TaskType']}",
+                  "dynamicFileSchema/2005": "@{concat(items('For_each_code_file')?['folder'], '/', items('For_each_code_file')?['name'])}",
+                  "dynamicFileSchema/2006": "@{concat(concat('https://', uriHost(parameters('KB Site (nwb_KBSite)'))), replace(encodeUriComponent(items('For_each_code_file')?['path']), '%2F', '/'))}",
+                  "dynamicFileSchema/2007": "@{if(empty(items('For_each_code_file')?['modified']), '', formatDateTime(items('For_each_code_file')?['modified'], 'yyyy-MM-dd'))}",
+                  "dynamicFileSchema/2008": "@{first(body('Find_pending_draft')?['value'])?['Owner']?['Title']}",
+                  "dynamicFileSchema/2009": "@{first(body('Find_pending_draft')?['value'])?['SensitivityLabel']}",
+                  "dynamicFileSchema/2010": "Draft – pending approval",
+                  "dynamicFileSchema/2011": "@{coalesce(string(outputs('Read_agent_output')?['summary']), '')}",
+                  "dynamicFileSchema/2012": "@{join(body('Build_snippet_texts'), concat(decodeUriComponent('%0A'), decodeUriComponent('%0A'), '────────', decodeUriComponent('%0A'), decodeUriComponent('%0A')))}"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_wordonlinebusiness",
+                  "connectionName": "shared_wordonlinebusiness",
+                  "operationId": "CreateFileItem"
+                }
+              },
+              "runAfter": {
+                "Build_code_card_name": [
+                  "Succeeded"
+                ]
+              },
+              "description": "Fills the code card template with Status 'Draft – pending approval'.",
+              "metadata": {
+                "description": "Fills the code card template with Status 'Draft – pending approval'."
+              }
+            },
+            "Fill_approved_code_card": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "source": "sites/<tenant>.sharepoint.com,<site-id>,<web-id>",
+                  "file": "<template-file-id>",
+                  "drive": "<drive-id>",
+                  "dynamicFileSchema/2001": "@{concat('Code card: ', trim(coalesce(triggerBody()?['text'], '')), ' · ', items('For_each_code_file')?['name'])}",
+                  "dynamicFileSchema/2002": "@{concat('Code card: ', trim(coalesce(triggerBody()?['text'], '')), ' · ', items('For_each_code_file')?['name'])}",
+                  "dynamicFileSchema/2003": "@{trim(coalesce(triggerBody()?['text'], ''))}",
+                  "dynamicFileSchema/2004": "@{first(body('Find_pending_draft')?['value'])?['TaskType']}",
+                  "dynamicFileSchema/2005": "@{concat(items('For_each_code_file')?['folder'], '/', items('For_each_code_file')?['name'])}",
+                  "dynamicFileSchema/2006": "@{concat(concat('https://', uriHost(parameters('KB Site (nwb_KBSite)'))), replace(encodeUriComponent(items('For_each_code_file')?['path']), '%2F', '/'))}",
+                  "dynamicFileSchema/2007": "@{if(empty(items('For_each_code_file')?['modified']), '', formatDateTime(items('For_each_code_file')?['modified'], 'yyyy-MM-dd'))}",
+                  "dynamicFileSchema/2008": "@{first(body('Find_pending_draft')?['value'])?['Owner']?['Title']}",
+                  "dynamicFileSchema/2009": "@{first(body('Find_pending_draft')?['value'])?['SensitivityLabel']}",
+                  "dynamicFileSchema/2010": "Approved",
+                  "dynamicFileSchema/2011": "@{coalesce(string(outputs('Read_agent_output')?['summary']), '')}",
+                  "dynamicFileSchema/2012": "@{join(body('Build_snippet_texts'), concat(decodeUriComponent('%0A'), decodeUriComponent('%0A'), '────────', decodeUriComponent('%0A'), decodeUriComponent('%0A')))}"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_wordonlinebusiness",
+                  "connectionName": "shared_wordonlinebusiness",
+                  "operationId": "CreateFileItem"
+                }
+              },
+              "runAfter": {
+                "Fill_draft_code_card": [
+                  "Succeeded"
+                ]
+              },
+              "description": "Fills it again with Status 'Approved': the version published on approval.",
+              "metadata": {
+                "description": "Fills it again with Status 'Approved': the version published on approval."
+              }
+            },
+            "Save_approved_code_card": {
+              "type": "OpenApiConnection",
+              "runAfter": {
+                "Fill_approved_code_card": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "contentTransfer": {
+                  "transferMode": "Chunked"
+                }
+              },
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "CreateFile",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "folderPath": "@{concat(replace(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], uriPath(parameters('KB Site (nwb_KBSite)')), ''), '/_Ready/Code')}",
+                  "name": "@{outputs('Build_code_card_name')}",
+                  "body": "@body('Fill_approved_code_card')"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "description": "Saves the 'Approved' version in Card Drafts/_Ready/Code.",
+              "metadata": {
+                "description": "Saves the 'Approved' version in Card Drafts/_Ready/Code."
+              }
+            },
+            "Save_draft_code_card": {
+              "type": "OpenApiConnection",
+              "runAfter": {
+                "Save_approved_code_card": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "contentTransfer": {
+                  "transferMode": "Chunked"
+                }
+              },
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "CreateFile",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "folderPath": "@{concat(replace(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], uriPath(parameters('KB Site (nwb_KBSite)')), ''), '/Code')}",
+                  "name": "@{outputs('Build_code_card_name')}",
+                  "body": "@body('Fill_draft_code_card')"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "description": "Saves the draft in Card Drafts/Code, where the approver opens it.",
+              "metadata": {
+                "description": "Saves the draft in Card Drafts/Code, where the approver opens it."
+              }
+            },
+            "Set_draft_code_card_details": {
+              "type": "OpenApiConnection",
+              "description": "Columns of the draft code card (Code card, TaskId, type, label, Draft, owner, source file link).",
+              "runAfter": {
+                "Save_draft_code_card": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(concat(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], '/Code/', outputs('Build_code_card_name')), '''', '''''')}')/ListItemAllFields/ValidateUpdateListItem()",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  },
+                  "parameters/body": "{\"formValues\":[{\"FieldName\":\"Title\",\"FieldValue\":\"@{replace(replace(string(coalesce(concat('Code card: ', trim(coalesce(triggerBody()?['text'], '')), ' · ', items('For_each_code_file')?['name']), '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"ItemKind\",\"FieldValue\":\"Code card\"},{\"FieldName\":\"TaskId\",\"FieldValue\":\"@{replace(replace(string(coalesce(trim(coalesce(triggerBody()?['text'], '')), '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"TaskType\",\"FieldValue\":\"@{replace(replace(string(coalesce(first(body('Find_pending_draft')?['value'])?['TaskType'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"SensitivityLabel\",\"FieldValue\":\"@{replace(replace(string(coalesce(first(body('Find_pending_draft')?['value'])?['SensitivityLabel'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"CardStatus\",\"FieldValue\":\"Draft\"},{\"FieldName\":\"CardStage\",\"FieldValue\":\"Closure\"},{\"FieldName\":\"Owner\",\"FieldValue\":\"@{concat('[{\\\"Key\\\":\\\"i:0#.f|membership|', first(body('Find_pending_draft')?['value'])?['Owner']?['EMail'], '\\\"}]')}\"},{\"FieldName\":\"SourceFolderUrl\",\"FieldValue\":\"@{concat(concat(concat('https://', uriHost(parameters('KB Site (nwb_KBSite)'))), replace(encodeUriComponent(items('For_each_code_file')?['path']), '%2F', '/')), ', ', items('For_each_code_file')?['name'])}\"}],\"bNewDocumentUpdate\":false}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "metadata": {
+                "description": "Columns of the draft code card (Code card, TaskId, type, label, Draft, owner, source file link)."
+              }
+            },
+            "Set_ready_code_card_details": {
+              "type": "OpenApiConnection",
+              "description": "Same columns on the 'Approved' copy, so the approval flow finds it by TaskId.",
+              "runAfter": {
+                "Set_draft_code_card_details": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(concat(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], '/_Ready/Code/', outputs('Build_code_card_name')), '''', '''''')}')/ListItemAllFields/ValidateUpdateListItem()",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  },
+                  "parameters/body": "{\"formValues\":[{\"FieldName\":\"Title\",\"FieldValue\":\"@{replace(replace(string(coalesce(concat('Code card: ', trim(coalesce(triggerBody()?['text'], '')), ' · ', items('For_each_code_file')?['name']), '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"ItemKind\",\"FieldValue\":\"Code card\"},{\"FieldName\":\"TaskId\",\"FieldValue\":\"@{replace(replace(string(coalesce(trim(coalesce(triggerBody()?['text'], '')), '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"TaskType\",\"FieldValue\":\"@{replace(replace(string(coalesce(first(body('Find_pending_draft')?['value'])?['TaskType'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"SensitivityLabel\",\"FieldValue\":\"@{replace(replace(string(coalesce(first(body('Find_pending_draft')?['value'])?['SensitivityLabel'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"CardStatus\",\"FieldValue\":\"Draft\"},{\"FieldName\":\"CardStage\",\"FieldValue\":\"Closure\"},{\"FieldName\":\"Owner\",\"FieldValue\":\"@{concat('[{\\\"Key\\\":\\\"i:0#.f|membership|', first(body('Find_pending_draft')?['value'])?['Owner']?['EMail'], '\\\"}]')}\"},{\"FieldName\":\"SourceFolderUrl\",\"FieldValue\":\"@{concat(concat(concat('https://', uriHost(parameters('KB Site (nwb_KBSite)'))), replace(encodeUriComponent(items('For_each_code_file')?['path']), '%2F', '/')), ', ', items('For_each_code_file')?['name'])}\"}],\"bNewDocumentUpdate\":false}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "metadata": {
+                "description": "Same columns on the 'Approved' copy, so the approval flow finds it by TaskId."
+              }
+            }
+          },
+          "description": "One code card per confirmed .sql / .ipynb file, one after the other.",
+          "metadata": {
+            "description": "One code card per confirmed .sql / .ipynb file, one after the other."
+          }
+        },
+        "Mark_code_cards_ready": {
+          "type": "OpenApiConnection",
+          "description": "All code cards saved: ArtefactStatus Ready, so the approval can start.",
+          "runAfter": {
+            "For_each_code_file": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Card Drafts library (nwb_CardDrafts)'), '''', '''''')}')/items(@{first(body('Find_pending_draft')?['value'])?['Id']})/ValidateUpdateListItem()",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              },
+              "parameters/body": "{\"formValues\":[{\"FieldName\":\"ArtefactStatus\",\"FieldValue\":\"Ready\"}],\"bNewDocumentUpdate\":false}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "All code cards saved: ArtefactStatus Ready, so the approval can start."
+          }
+        },
+        "Mark_code_cards_failed": {
+          "type": "OpenApiConnection",
+          "description": "A code card failed: ArtefactStatus Failed; the approval starts without the missing cards.",
+          "runAfter": {
+            "For_each_code_file": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Card Drafts library (nwb_CardDrafts)'), '''', '''''')}')/items(@{first(body('Find_pending_draft')?['value'])?['Id']})/ValidateUpdateListItem()",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              },
+              "parameters/body": "{\"formValues\":[{\"FieldName\":\"ArtefactStatus\",\"FieldValue\":\"Failed\"}],\"bNewDocumentUpdate\":false}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "A code card failed: ArtefactStatus Failed; the approval starts without the missing cards."
+          }
+        }
+      },
+      "outputs": {},
+      "metadata": {
+        "telemetryMetadata": {
+          "creationSource": "WorkflowDesigner",
+          "modifiedSources": "WorkflowDesigner"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

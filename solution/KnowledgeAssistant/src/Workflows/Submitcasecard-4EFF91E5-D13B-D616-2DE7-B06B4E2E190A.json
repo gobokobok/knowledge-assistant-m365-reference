@@ -1,0 +1,1455 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "api": {
+          "name": "shared_sharepointonline"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "nwb_sharedsharepointonline_45c8c"
+        },
+        "runtimeSource": "invoker"
+      },
+      "shared_wordonlinebusiness": {
+        "api": {
+          "name": "shared_wordonlinebusiness"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedwordonlinebusiness_25f141f3"
+        },
+        "runtimeSource": "invoker"
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "KB Site (nwb_KBSite)": {
+          "defaultValue": "https://<tenant>.sharepoint.com/sites/knowledge-hub",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_KBSite"
+          }
+        },
+        "Task Types list (nwb_TaskTypeslist)": {
+          "defaultValue": "Task Types",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskTypeslist"
+          }
+        },
+        "Task Register list (nwb_TaskRegisterlist)": {
+          "defaultValue": "Task Register",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskRegisterlist"
+          }
+        },
+        "Templates library (nwb_Templateslibrary)": {
+          "defaultValue": "Templates",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_Templateslibrary"
+          }
+        },
+        "Task Workspaces library (nwb_TaskWorkspaceslibrary)": {
+          "defaultValue": "Task Workspaces",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskWorkspaceslibrary"
+          }
+        },
+        "Card Drafts library (nwb_CardDrafts)": {
+          "defaultValue": "Card Drafts",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_CardDrafts"
+          }
+        },
+        "Knowledge Library (nwb_KnowledgeLibrary)": {
+          "defaultValue": "Knowledge Library",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_KnowledgeLibrary"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "TaskId",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "TaskId from the Task Register, e.g. T-2026-01"
+                },
+                "text_1": {
+                  "title": "CardTitle",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "Short card title, e.g. Baltic behaviour scorecard v2"
+                },
+                "text_2": {
+                  "title": "CardBody",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "Card content as ONE JSON object: context, data, method, results, validation, implementation (text); lessons_learned, artefact_index (lists of text)"
+                },
+                "text_3": {
+                  "title": "SensitivityLabel",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "Sensitivity label: Public, Internal, Confidential or Strictly Confidential"
+                },
+                "text_4": {
+                  "title": "OwnerEmail",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "Not used any more: the flow reads the signed-in user from SharePoint (Get_signed_in_user)."
+                },
+                "text_5": {
+                  "title": "Artefacts",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "Confirmed artefacts: the items of the Get closing questions Artefacts list the owner kept, unchanged, as one JSON list. Empty for none."
+                }
+              },
+              "required": [
+                "text",
+                "text_1",
+                "text_2",
+                "text_3",
+                "text_4"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Get_signed_in_user": {
+          "type": "OpenApiConnection",
+          "description": "Who is asking: the signed-in user from SharePoint (this flow uses the caller's own connection). Used instead of the email the agent passes in.",
+          "runAfter": {},
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/currentuser?$select=Email,Title,LoginName",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Who is asking: the signed-in user from SharePoint (this flow uses the caller's own connection). Used instead of the email the agent passes in."
+          }
+        },
+        "Get_task": {
+          "type": "OpenApiConnection",
+          "description": "Reads the Task Register row for the TaskId: name, status, owner, task type and folder link.",
+          "runAfter": {
+            "Get_signed_in_user": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/items?$filter=Title eq '@{replace(triggerBody()?['text'], '''', '''''')}'&$select=Id,Title,TaskName,Status,Department,FolderUrl,Owner/Title,Owner/EMail,TaskType/Id,TaskType/Title&$expand=Owner,TaskType&$top=1",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Reads the Task Register row for the TaskId: name, status, owner, task type and folder link."
+          }
+        },
+        "Check_task_exists": {
+          "type": "If",
+          "runAfter": {
+            "Get_task": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "equals": [
+              "@length(body('Get_task')?['value'])",
+              0
+            ]
+          },
+          "actions": {
+            "Reply_unknown_task": {
+              "type": "Response",
+              "kind": "Skills",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 200,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "drafturl": {
+                      "title": "DraftUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "approvername": {
+                      "title": "ApproverName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                },
+                "body": {
+                  "drafturl": "",
+                  "approvername": "",
+                  "message": "@concat('Task ''', triggerBody()?['text'], ''' is not in the Task Register, so no card was submitted.')"
+                }
+              },
+              "description": "Tells the agent the TaskId is unknown; nothing was created.",
+              "metadata": {
+                "description": "Tells the agent the TaskId is unknown; nothing was created."
+              }
+            },
+            "Stop_unknown_task": {
+              "type": "Terminate",
+              "runAfter": {
+                "Reply_unknown_task": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "description": "Ends the run after the reply.",
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "description": "Stops with a message if the TaskId is not in the Task Register.",
+          "metadata": {
+            "description": "Stops with a message if the TaskId is not in the Task Register."
+          }
+        },
+        "Get_task_details": {
+          "type": "Compose",
+          "inputs": "@first(body('Get_task')?['value'])",
+          "runAfter": {
+            "Check_task_exists": [
+              "Succeeded"
+            ]
+          },
+          "description": "The found Task Register row, used by the steps below.",
+          "metadata": {
+            "description": "The found Task Register row, used by the steps below."
+          }
+        },
+        "Check_task_owner": {
+          "type": "If",
+          "runAfter": {
+            "Get_task_details": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "not": {
+              "equals": [
+                "@toLower(coalesce(outputs('Get_task_details')?['Owner']?['EMail'], ''))",
+                "@toLower(trim(coalesce(body('Get_signed_in_user')?['Email'], '')))"
+              ]
+            }
+          },
+          "actions": {
+            "Reply_not_owner": {
+              "type": "Response",
+              "kind": "Skills",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 200,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "drafturl": {
+                      "title": "DraftUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "approvername": {
+                      "title": "ApproverName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                },
+                "body": {
+                  "drafturl": "",
+                  "approvername": "",
+                  "message": "@concat('Only the task owner (', outputs('Get_task_details')?['Owner']?['Title'], ') can submit the card for ', triggerBody()?['text'], '.')"
+                }
+              },
+              "description": "Tells the agent who owns the task; nothing was created.",
+              "metadata": {
+                "description": "Tells the agent who owns the task; nothing was created."
+              }
+            },
+            "Stop_not_owner": {
+              "type": "Terminate",
+              "runAfter": {
+                "Reply_not_owner": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "description": "Ends the run after the reply.",
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "description": "Only the task's owner can submit its card: compares the caller's email with the Task Register owner.",
+          "metadata": {
+            "description": "Only the task's owner can submit its card: compares the caller's email with the Task Register owner."
+          }
+        },
+        "Find_Card_Drafts_library": {
+          "type": "OpenApiConnection",
+          "description": "Looks up the Card Drafts library by its display name (environment variable) and returns its folder address.",
+          "runAfter": {
+            "Check_task_owner": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Card Drafts library (nwb_CardDrafts)'), '''', '''''')}')/RootFolder?$select=ServerRelativeUrl",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Looks up the Card Drafts library by its display name (environment variable) and returns its folder address."
+          }
+        },
+        "Find_recent_drafts": {
+          "type": "OpenApiConnection",
+          "description": "Duplicate guard: drafts for this TaskId created in the last 10 minutes, newest first.",
+          "runAfter": {
+            "Find_Card_Drafts_library": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Card Drafts library (nwb_CardDrafts)'), '''', '''''')}')/items?$filter=TaskId eq '@{replace(triggerBody()?['text'], '''', '''''')}' and Created ge datetime'@{formatDateTime(addMinutes(utcNow(), -10), 's')}Z'&$select=Id,FileRef,FileDirRef,Created&$orderby=Created desc&$top=10",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Duplicate guard: drafts for this TaskId created in the last 10 minutes, newest first."
+          }
+        },
+        "Find_matching_draft": {
+          "type": "Query",
+          "runAfter": {
+            "Find_recent_drafts": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "from": "@body('Find_recent_drafts')?['value']",
+            "where": "@equals(toLower(item()?['FileDirRef']), toLower(body('Find_Card_Drafts_library')?['ServerRelativeUrl']))"
+          },
+          "description": "Duplicate guard: keeps drafts in the library root (not the _Ready copies).",
+          "metadata": {
+            "description": "Duplicate guard: keeps drafts in the library root (not the _Ready copies)."
+          }
+        },
+        "Check_already_submitted": {
+          "type": "If",
+          "runAfter": {
+            "Find_matching_draft": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "greater": [
+              "@length(body('Find_matching_draft'))",
+              0
+            ]
+          },
+          "actions": {
+            "Reply_existing_draft": {
+              "type": "Response",
+              "kind": "Skills",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 200,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "drafturl": {
+                      "title": "DraftUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "approvername": {
+                      "title": "ApproverName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                },
+                "body": {
+                  "drafturl": "@{concat(concat('https://', uriHost(parameters('KB Site (nwb_KBSite)'))), replace(encodeUriComponent(first(body('Find_matching_draft'))?['FileRef']), '%2F', '/'))}",
+                  "approvername": "",
+                  "message": "This card was already submitted."
+                }
+              },
+              "description": "Returns the already-submitted draft; nothing new is created.",
+              "metadata": {
+                "description": "Returns the already-submitted draft; nothing new is created."
+              }
+            },
+            "Stop_already_submitted": {
+              "type": "Terminate",
+              "runAfter": {
+                "Reply_existing_draft": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "description": "Ends the run after the reply.",
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "description": "Duplicate guard: if a draft for this task was submitted in the last 10 minutes, returns it instead of creating another.",
+          "metadata": {
+            "description": "Duplicate guard: if a draft for this task was submitted in the last 10 minutes, returns it instead of creating another."
+          }
+        },
+        "Check_task_in_progress": {
+          "type": "If",
+          "runAfter": {
+            "Check_already_submitted": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "not": {
+              "equals": [
+                "@outputs('Get_task_details')?['Status']",
+                "In progress"
+              ]
+            }
+          },
+          "actions": {
+            "Reply_not_in_progress": {
+              "type": "Response",
+              "kind": "Skills",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 200,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "drafturl": {
+                      "title": "DraftUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "approvername": {
+                      "title": "ApproverName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                },
+                "body": {
+                  "drafturl": "",
+                  "approvername": "",
+                  "message": "@concat('Task ', triggerBody()?['text'], ' is ', outputs('Get_task_details')?['Status'], ', so its card cannot be submitted now.')"
+                }
+              },
+              "description": "Tells the agent the task's status; nothing was created.",
+              "metadata": {
+                "description": "Tells the agent the task's status; nothing was created."
+              }
+            },
+            "Stop_not_in_progress": {
+              "type": "Terminate",
+              "runAfter": {
+                "Reply_not_in_progress": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "description": "Ends the run after the reply.",
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "description": "Stops with a message if the task is not In progress.",
+          "metadata": {
+            "description": "Stops with a message if the task is not In progress."
+          }
+        },
+        "Read_card_body": {
+          "type": "Compose",
+          "inputs": "@json(triggerBody()?['text_2'])",
+          "runAfter": {
+            "Check_task_in_progress": [
+              "Succeeded"
+            ]
+          },
+          "description": "Reads CardBody as JSON with the kb-demo card sections (context, data, method, results, validation, implementation, lessons_learned, artefact_index).",
+          "metadata": {
+            "description": "Reads CardBody as JSON with the kb-demo card sections (context, data, method, results, validation, implementation, lessons_learned, artefact_index)."
+          }
+        },
+        "Reply_invalid_card_body": {
+          "type": "Response",
+          "kind": "Skills",
+          "runAfter": {
+            "Read_card_body": [
+              "Failed"
+            ]
+          },
+          "inputs": {
+            "statusCode": 200,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "drafturl": {
+                  "title": "DraftUrl",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "approvername": {
+                  "title": "ApproverName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "message": {
+                  "title": "Message",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                }
+              }
+            },
+            "body": {
+              "drafturl": "",
+              "approvername": "",
+              "message": "CardBody is not valid JSON. Send it again as one JSON object with the keys context, data, method, results, validation, implementation (text) and lessons_learned, artefact_index (lists of text)."
+            }
+          },
+          "description": "Runs only if CardBody is not valid JSON: asks the agent to resend it; nothing was created.",
+          "metadata": {
+            "description": "Runs only if CardBody is not valid JSON: asks the agent to resend it; nothing was created."
+          }
+        },
+        "Stop_invalid_card_body": {
+          "type": "Terminate",
+          "runAfter": {
+            "Reply_invalid_card_body": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "runStatus": "Succeeded"
+          },
+          "description": "Ends the run after the reply.",
+          "metadata": {
+            "description": "Ends the run after the reply."
+          }
+        },
+        "Read_artefacts": {
+          "type": "Compose",
+          "inputs": "@if(empty(trim(coalesce(triggerBody()?['text_5'], ''))), json('[]'), json(triggerBody()?['text_5']))",
+          "runAfter": {
+            "Read_card_body": [
+              "Succeeded"
+            ]
+          },
+          "description": "Reads the confirmed artefact list (JSON list from Get closing questions); empty means no code cards.",
+          "metadata": {
+            "description": "Reads the confirmed artefact list (JSON list from Get closing questions); empty means no code cards."
+          }
+        },
+        "Reply_invalid_artefacts": {
+          "type": "Response",
+          "kind": "Skills",
+          "runAfter": {
+            "Read_artefacts": [
+              "Failed"
+            ]
+          },
+          "inputs": {
+            "statusCode": 200,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "drafturl": {
+                  "title": "DraftUrl",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "approvername": {
+                  "title": "ApproverName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "message": {
+                  "title": "Message",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                }
+              }
+            },
+            "body": {
+              "drafturl": "",
+              "approvername": "",
+              "message": "Artefacts is not valid JSON. Send the confirmed items from the Get closing questions Artefacts list unchanged, as one JSON list, or leave it empty."
+            }
+          },
+          "description": "Runs only if Artefacts is not valid JSON: asks the agent to resend it; nothing was created.",
+          "metadata": {
+            "description": "Runs only if Artefacts is not valid JSON: asks the agent to resend it; nothing was created."
+          }
+        },
+        "Stop_invalid_artefacts": {
+          "type": "Terminate",
+          "runAfter": {
+            "Reply_invalid_artefacts": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "runStatus": "Succeeded"
+          },
+          "description": "Ends the run after the reply.",
+          "metadata": {
+            "description": "Ends the run after the reply."
+          }
+        },
+        "Set_task_closing": {
+          "type": "OpenApiConnection",
+          "description": "Claims the task: sets the Task Register status to Closing before the slow Word steps, so a second submission is refused.",
+          "runAfter": {
+            "Read_artefacts": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/items(@{outputs('Get_task_details')?['Id']})/ValidateUpdateListItem()",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              },
+              "parameters/body": "{\"formValues\":[{\"FieldName\":\"Status\",\"FieldValue\":\"Closing\"}],\"bNewDocumentUpdate\":false}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Claims the task: sets the Task Register status to Closing before the slow Word steps, so a second submission is refused."
+          }
+        },
+        "Get_task_type": {
+          "type": "OpenApiConnection",
+          "description": "Reads the task type: display name and task-type owner (the approver).",
+          "runAfter": {
+            "Set_task_closing": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Types list (nwb_TaskTypeslist)'), '''', '''''')}')/items(@{outputs('Get_task_details')?['TaskType']?['Id']})?$select=Title,TaskTypeDisplayName,TaskTypeOwner/Title,TaskTypeOwner/EMail&$expand=TaskTypeOwner",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Reads the task type: display name and task-type owner (the approver)."
+          }
+        },
+        "Find_Knowledge_Library": {
+          "type": "OpenApiConnection",
+          "description": "Folder address of the Knowledge Library, for the final links of the code cards.",
+          "runAfter": {
+            "Get_task_type": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Knowledge Library (nwb_KnowledgeLibrary)'), '''', '''''')}')/RootFolder?$select=ServerRelativeUrl",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Folder address of the Knowledge Library, for the final links of the code cards."
+          }
+        },
+        "Build_artefact_lines": {
+          "type": "Select",
+          "runAfter": {
+            "Find_Knowledge_Library": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "from": "@outputs('Read_artefacts')",
+            "select": "@concat('• ', if(equals(item()?['action'], 'link'), concat(item()?['folder'], ': ', item()?['name'], ' – ', concat(concat('https://', uriHost(parameters('KB Site (nwb_KBSite)'))), replace(encodeUriComponent(item()?['path']), '%2F', '/'))), concat('Code card: ', item()?['name'], ' (', item()?['folder'], ') – ', concat(concat('https://', uriHost(parameters('KB Site (nwb_KBSite)'))), replace(encodeUriComponent(concat(body('Find_Knowledge_Library')?['ServerRelativeUrl'], '/Code/Code card – ', triggerBody()?['text'], ' – ', item()?['name'], '.docx')), '%2F', '/')))))"
+          },
+          "description": "Artefact index lines: a link to each .pptx and the final Knowledge Library link of each code card.",
+          "metadata": {
+            "description": "Artefact index lines: a link to each .pptx and the final Knowledge Library link of each code card."
+          }
+        },
+        "Build_card_text": {
+          "type": "Compose",
+          "inputs": {
+            "context": "@{coalesce(string(outputs('Read_card_body')?['context']), '')}",
+            "data": "@{coalesce(string(outputs('Read_card_body')?['data']), '')}",
+            "method": "@{coalesce(string(outputs('Read_card_body')?['method']), '')}",
+            "results": "@{coalesce(string(outputs('Read_card_body')?['results']), '')}",
+            "validation": "@{coalesce(string(outputs('Read_card_body')?['validation']), '')}",
+            "implementation": "@{coalesce(string(outputs('Read_card_body')?['implementation']), '')}",
+            "lessons_learned": "@{if(empty(coalesce(outputs('Read_card_body')?['lessons_learned'], '')), '', if(startsWith(string(outputs('Read_card_body')?['lessons_learned']), '['), concat('• ', join(outputs('Read_card_body')?['lessons_learned'], concat(decodeUriComponent('%0A'), '• '))), string(outputs('Read_card_body')?['lessons_learned'])))}",
+            "artefact_index": "@{concat(if(empty(coalesce(outputs('Read_card_body')?['artefact_index'], '')), '', if(startsWith(string(outputs('Read_card_body')?['artefact_index']), '['), concat('• ', join(outputs('Read_card_body')?['artefact_index'], concat(decodeUriComponent('%0A'), '• '))), string(outputs('Read_card_body')?['artefact_index']))), if(or(empty(body('Build_artefact_lines')), empty(if(empty(coalesce(outputs('Read_card_body')?['artefact_index'], '')), '', if(startsWith(string(outputs('Read_card_body')?['artefact_index']), '['), concat('• ', join(outputs('Read_card_body')?['artefact_index'], concat(decodeUriComponent('%0A'), '• '))), string(outputs('Read_card_body')?['artefact_index']))))), '', decodeUriComponent('%0A')), join(body('Build_artefact_lines'), decodeUriComponent('%0A')))}",
+            "completed": "@{formatDateTime(utcNow(), 'yyyy-MM-dd')}",
+            "approver": "@{coalesce(body('Get_task_type')?['TaskTypeOwner']?['Title'], 'the task-type owner')}"
+          },
+          "runAfter": {
+            "Build_artefact_lines": [
+              "Succeeded"
+            ]
+          },
+          "description": "The text for each field of the card template; lists become bullet lines.",
+          "metadata": {
+            "description": "The text for each field of the card template; lists become bullet lines."
+          }
+        },
+        "Build_file_name": {
+          "type": "Compose",
+          "inputs": "@concat(triggerBody()?['text'], ' – ', replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(trim(triggerBody()?['text_1']), '/', '-'), '\\\\', '-'), ':', '-'), '*', '-'), '?', '-'), '\"', '-'), '<', '-'), '>', '-'), '|', '-'), '#', '-'), '%', '-'), ' – draft ', formatDateTime(utcNow(), 'yyyy-MM-dd HHmm'), '.docx')",
+          "runAfter": {
+            "Build_card_text": [
+              "Succeeded"
+            ]
+          },
+          "description": "Draft file name: '<TaskId> – <CardTitle> – draft <date time>.docx' (same name for the _Ready copy).",
+          "metadata": {
+            "description": "Draft file name: '<TaskId> – <CardTitle> – draft <date time>.docx' (same name for the _Ready copy)."
+          }
+        },
+        "Fill_draft_card": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "source": "sites/<tenant>.sharepoint.com,<site-id>,<web-id>",
+              "file": "<template-file-id>",
+              "drive": "<drive-id>",
+              "dynamicFileSchema/1001": "@{triggerBody()?['text_1']}",
+              "dynamicFileSchema/1002": "@{triggerBody()?['text_1']}",
+              "dynamicFileSchema/1003": "@{triggerBody()?['text']}",
+              "dynamicFileSchema/1004": "@{outputs('Get_task_details')?['TaskType']?['Title']}",
+              "dynamicFileSchema/1005": "Closure",
+              "dynamicFileSchema/1006": "@{outputs('Get_task_details')?['Owner']?['Title']}",
+              "dynamicFileSchema/1007": "@{outputs('Build_card_text')?['completed']}",
+              "dynamicFileSchema/1008": "@{triggerBody()?['text_3']}",
+              "dynamicFileSchema/1009": "@{concat('Draft – pending approval by ', outputs('Build_card_text')?['approver'])}",
+              "dynamicFileSchema/1010": "@{outputs('Build_card_text')?['context']}",
+              "dynamicFileSchema/1011": "@{outputs('Build_card_text')?['data']}",
+              "dynamicFileSchema/1012": "@{outputs('Build_card_text')?['method']}",
+              "dynamicFileSchema/1013": "@{outputs('Build_card_text')?['results']}",
+              "dynamicFileSchema/1014": "@{outputs('Build_card_text')?['validation']}",
+              "dynamicFileSchema/1015": "@{outputs('Build_card_text')?['implementation']}",
+              "dynamicFileSchema/1016": "@{outputs('Build_card_text')?['lessons_learned']}",
+              "dynamicFileSchema/1017": "@{outputs('Build_card_text')?['artefact_index']}"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_wordonlinebusiness",
+              "connectionName": "shared_wordonlinebusiness",
+              "operationId": "CreateFileItem"
+            }
+          },
+          "runAfter": {
+            "Build_file_name": [
+              "Succeeded"
+            ]
+          },
+          "description": "Fills the case card Word template with Status 'Draft – pending approval by <approver>'.",
+          "metadata": {
+            "description": "Fills the case card Word template with Status 'Draft – pending approval by <approver>'."
+          }
+        },
+        "Fill_approved_card": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "source": "sites/<tenant>.sharepoint.com,<site-id>,<web-id>",
+              "file": "<template-file-id>",
+              "drive": "<drive-id>",
+              "dynamicFileSchema/1001": "@{triggerBody()?['text_1']}",
+              "dynamicFileSchema/1002": "@{triggerBody()?['text_1']}",
+              "dynamicFileSchema/1003": "@{triggerBody()?['text']}",
+              "dynamicFileSchema/1004": "@{outputs('Get_task_details')?['TaskType']?['Title']}",
+              "dynamicFileSchema/1005": "Closure",
+              "dynamicFileSchema/1006": "@{outputs('Get_task_details')?['Owner']?['Title']}",
+              "dynamicFileSchema/1007": "@{outputs('Build_card_text')?['completed']}",
+              "dynamicFileSchema/1008": "@{triggerBody()?['text_3']}",
+              "dynamicFileSchema/1009": "Approved",
+              "dynamicFileSchema/1010": "@{outputs('Build_card_text')?['context']}",
+              "dynamicFileSchema/1011": "@{outputs('Build_card_text')?['data']}",
+              "dynamicFileSchema/1012": "@{outputs('Build_card_text')?['method']}",
+              "dynamicFileSchema/1013": "@{outputs('Build_card_text')?['results']}",
+              "dynamicFileSchema/1014": "@{outputs('Build_card_text')?['validation']}",
+              "dynamicFileSchema/1015": "@{outputs('Build_card_text')?['implementation']}",
+              "dynamicFileSchema/1016": "@{outputs('Build_card_text')?['lessons_learned']}",
+              "dynamicFileSchema/1017": "@{outputs('Build_card_text')?['artefact_index']}"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_wordonlinebusiness",
+              "connectionName": "shared_wordonlinebusiness",
+              "operationId": "CreateFileItem"
+            }
+          },
+          "runAfter": {
+            "Fill_draft_card": [
+              "Succeeded"
+            ]
+          },
+          "description": "Fills the template again with Status 'Approved': the version published if the card is approved.",
+          "metadata": {
+            "description": "Fills the template again with Status 'Approved': the version published if the card is approved."
+          }
+        },
+        "Save_approved_version": {
+          "type": "OpenApiConnection",
+          "runAfter": {
+            "Fill_approved_card": [
+              "Succeeded"
+            ]
+          },
+          "runtimeConfiguration": {
+            "contentTransfer": {
+              "transferMode": "Chunked"
+            }
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "CreateFile",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "folderPath": "@{concat(replace(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], uriPath(parameters('KB Site (nwb_KBSite)')), ''), '/_Ready')}",
+              "name": "@{outputs('Build_file_name')}",
+              "body": "@body('Fill_approved_card')"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "description": "Saves the 'Approved' version in Card Drafts/_Ready (not a knowledge source, not searchable) for the approval flow.",
+          "metadata": {
+            "description": "Saves the 'Approved' version in Card Drafts/_Ready (not a knowledge source, not searchable) for the approval flow."
+          }
+        },
+        "Save_draft": {
+          "type": "OpenApiConnection",
+          "runAfter": {
+            "Save_approved_version": [
+              "Succeeded"
+            ]
+          },
+          "runtimeConfiguration": {
+            "contentTransfer": {
+              "transferMode": "Chunked"
+            }
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "CreateFile",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "folderPath": "@{replace(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], uriPath(parameters('KB Site (nwb_KBSite)')), '')}",
+              "name": "@{outputs('Build_file_name')}",
+              "body": "@body('Fill_draft_card')"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "description": "Saves the draft in Card Drafts; this starts the Card approval flow.",
+          "metadata": {
+            "description": "Saves the draft in Card Drafts; this starts the Card approval flow."
+          }
+        },
+        "Build_draft_details": {
+          "type": "Compose",
+          "inputs": {
+            "formValues": [
+              {
+                "FieldName": "Title",
+                "FieldValue": "@{triggerBody()?['text_1']}"
+              },
+              {
+                "FieldName": "ItemKind",
+                "FieldValue": "Case card"
+              },
+              {
+                "FieldName": "TaskType",
+                "FieldValue": "@{outputs('Get_task_details')?['TaskType']?['Title']}"
+              },
+              {
+                "FieldName": "TaskId",
+                "FieldValue": "@{triggerBody()?['text']}"
+              },
+              {
+                "FieldName": "Department",
+                "FieldValue": "@{outputs('Get_task_details')?['Department']}"
+              },
+              {
+                "FieldName": "SensitivityLabel",
+                "FieldValue": "@{triggerBody()?['text_3']}"
+              },
+              {
+                "FieldName": "CardStatus",
+                "FieldValue": "Draft"
+              },
+              {
+                "FieldName": "CardStage",
+                "FieldValue": "Closure"
+              },
+              {
+                "FieldName": "Owner",
+                "FieldValue": "@concat('[{\"Key\":\"i:0#.f|membership|', outputs('Get_task_details')?['Owner']?['EMail'], '\"}]')"
+              },
+              {
+                "FieldName": "CompletedDate",
+                "FieldValue": "@{formatDateTime(utcNow(), 'M/d/yyyy')}"
+              },
+              {
+                "FieldName": "SourceFolderUrl",
+                "FieldValue": "@{concat(coalesce(outputs('Get_task_details')?['FolderUrl']?['Url'], ''), ', Task folder')}"
+              },
+              {
+                "FieldName": "Artefacts",
+                "FieldValue": "@{string(outputs('Read_artefacts'))}"
+              },
+              {
+                "FieldName": "ArtefactStatus",
+                "FieldValue": "@{if(empty(outputs('Read_artefacts')), 'None', 'Pending')}"
+              }
+            ],
+            "bNewDocumentUpdate": false
+          },
+          "runAfter": {
+            "Save_draft": [
+              "Succeeded"
+            ]
+          },
+          "description": "Values for the draft's columns.",
+          "metadata": {
+            "description": "Values for the draft's columns."
+          }
+        },
+        "Set_draft_details": {
+          "type": "OpenApiConnection",
+          "description": "Writes the draft's columns (Case card, TaskId, task type, label, Draft, Closure, owner, completed date, source folder).",
+          "runAfter": {
+            "Build_draft_details": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(concat(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], '/', outputs('Build_file_name')), '''', '''''')}')/ListItemAllFields/ValidateUpdateListItem()",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              },
+              "parameters/body": "@{outputs('Build_draft_details')}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Writes the draft's columns (Case card, TaskId, task type, label, Draft, Closure, owner, completed date, source folder)."
+          }
+        },
+        "Find_field_errors": {
+          "type": "Query",
+          "runAfter": {
+            "Set_draft_details": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "from": "@union(body('Set_draft_details')?['value'], body('Set_task_closing')?['value'])",
+            "where": "@equals(item()?['HasException'], true)"
+          },
+          "description": "SharePoint reports per-field problems inside a successful reply; this picks them out.",
+          "metadata": {
+            "description": "SharePoint reports per-field problems inside a successful reply; this picks them out."
+          }
+        },
+        "List_failed_fields": {
+          "type": "Select",
+          "runAfter": {
+            "Find_field_errors": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "from": "@body('Find_field_errors')",
+            "select": "@concat(item()?['FieldName'], ': ', item()?['ErrorMessage'])"
+          },
+          "description": "Names of the fields that could not be saved.",
+          "metadata": {
+            "description": "Names of the fields that could not be saved."
+          }
+        },
+        "Check_for_field_errors": {
+          "type": "If",
+          "runAfter": {
+            "List_failed_fields": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "greater": [
+              "@length(body('List_failed_fields'))",
+              0
+            ]
+          },
+          "actions": {
+            "Reply_field_errors": {
+              "type": "Response",
+              "kind": "Skills",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 200,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "drafturl": {
+                      "title": "DraftUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "approvername": {
+                      "title": "ApproverName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                },
+                "body": {
+                  "drafturl": "@{concat(concat('https://', uriHost(parameters('KB Site (nwb_KBSite)'))), replace(encodeUriComponent(concat(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], '/', outputs('Build_file_name'))), '%2F', '/'))}",
+                  "approvername": "@{outputs('Build_card_text')?['approver']}",
+                  "message": "@{concat('The draft was saved, but these fields could not be set: ', join(body('List_failed_fields'), '; '))}"
+                }
+              },
+              "description": "Reports the draft as saved but with fields that need fixing.",
+              "metadata": {
+                "description": "Reports the draft as saved but with fields that need fixing."
+              }
+            },
+            "Stop_field_errors": {
+              "type": "Terminate",
+              "runAfter": {
+                "Reply_field_errors": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "description": "Ends the run after the reply.",
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "description": "If any field failed, tells the agent which ones instead of reporting success.",
+          "metadata": {
+            "description": "If any field failed, tells the agent which ones instead of reporting success."
+          }
+        },
+        "Reply_to_agent": {
+          "type": "Response",
+          "kind": "Skills",
+          "runAfter": {
+            "Check_for_field_errors": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "statusCode": 200,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "drafturl": {
+                  "title": "DraftUrl",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "approvername": {
+                  "title": "ApproverName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "message": {
+                  "title": "Message",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                }
+              }
+            },
+            "body": {
+              "drafturl": "@{concat(concat('https://', uriHost(parameters('KB Site (nwb_KBSite)'))), replace(encodeUriComponent(concat(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], '/', outputs('Build_file_name'))), '%2F', '/'))}",
+              "approvername": "@{outputs('Build_card_text')?['approver']}",
+              "message": "@{concat('Draft card for ', triggerBody()?['text'], ' submitted. ', outputs('Build_card_text')?['approver'], ' will get an approval request in Teams; the task is now Closing.', if(empty(outputs('Read_artefacts')), '', concat(' ', string(length(outputs('Read_artefacts'))), ' artefact(s) confirmed: now call Process artefacts once with TaskId ', triggerBody()?['text'], ' to prepare the code cards.')))}"
+            }
+          },
+          "description": "Returns the draft link and the approver to the agent.",
+          "metadata": {
+            "description": "Returns the draft link and the approver to the agent."
+          }
+        },
+        "Reset_task_on_failure": {
+          "type": "OpenApiConnection",
+          "description": "Runs only if a step after the claim failed (Word, save or columns): sets the task back to In progress.",
+          "runAfter": {
+            "Set_draft_details": [
+              "Failed",
+              "Skipped",
+              "TimedOut"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/items(@{outputs('Get_task_details')?['Id']})/ValidateUpdateListItem()",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              },
+              "parameters/body": "{\"formValues\":[{\"FieldName\":\"Status\",\"FieldValue\":\"In progress\"}],\"bNewDocumentUpdate\":false}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Runs only if a step after the claim failed (Word, save or columns): sets the task back to In progress."
+          }
+        },
+        "Recycle_partial_ready": {
+          "type": "OpenApiConnection",
+          "description": "Failure path: moves the half-finished 'Approved' copy in _Ready to the recycle bin (only if it was saved).",
+          "runAfter": {
+            "Save_approved_version": [
+              "Succeeded"
+            ],
+            "Reset_task_on_failure": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(concat(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], '/_Ready/', outputs('Build_file_name')), '''', '''''')}')/recycle()",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Failure path: moves the half-finished 'Approved' copy in _Ready to the recycle bin (only if it was saved)."
+          }
+        },
+        "Recycle_partial_draft": {
+          "type": "OpenApiConnection",
+          "description": "Failure path: moves the draft without columns to the recycle bin (only if it was saved), so no approval starts for it.",
+          "runAfter": {
+            "Save_draft": [
+              "Succeeded"
+            ],
+            "Reset_task_on_failure": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ],
+            "Recycle_partial_ready": [
+              "Succeeded",
+              "Failed",
+              "Skipped",
+              "TimedOut"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(concat(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], '/', outputs('Build_file_name')), '''', '''''')}')/recycle()",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Failure path: moves the draft without columns to the recycle bin (only if it was saved), so no approval starts for it."
+          }
+        },
+        "Reply_card_not_saved": {
+          "type": "Response",
+          "kind": "Skills",
+          "runAfter": {
+            "Reset_task_on_failure": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ],
+            "Recycle_partial_ready": [
+              "Succeeded",
+              "Failed",
+              "Skipped",
+              "TimedOut"
+            ],
+            "Recycle_partial_draft": [
+              "Succeeded",
+              "Failed",
+              "Skipped",
+              "TimedOut"
+            ]
+          },
+          "inputs": {
+            "statusCode": 200,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "drafturl": {
+                  "title": "DraftUrl",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "approvername": {
+                  "title": "ApproverName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "message": {
+                  "title": "Message",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                }
+              }
+            },
+            "body": {
+              "drafturl": "",
+              "approvername": "",
+              "message": "@{concat('The card for ', triggerBody()?['text'], ' could not be saved, so nothing was submitted and the task is back In progress. Please try again in a few minutes.')}"
+            }
+          },
+          "description": "Failure path: tells the agent the card was not saved and the task is open again.",
+          "metadata": {
+            "description": "Failure path: tells the agent the card was not saved and the task is open again."
+          }
+        },
+        "Stop_card_not_saved": {
+          "type": "Terminate",
+          "runAfter": {
+            "Reply_card_not_saved": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "CardNotSaved",
+              "message": "A step after the claim failed; the task was set back to In progress."
+            }
+          },
+          "description": "Marks the run as failed in the run history after the reply.",
+          "metadata": {
+            "description": "Marks the run as failed in the run history after the reply."
+          }
+        }
+      },
+      "outputs": {},
+      "metadata": {
+        "telemetryMetadata": {
+          "creationSource": "WorkflowDesigner",
+          "modifiedSources": "WorkflowDesigner"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

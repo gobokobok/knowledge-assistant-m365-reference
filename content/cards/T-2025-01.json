@@ -1,0 +1,174 @@
+{
+  "header": {
+    "task_id": "T-2025-01",
+    "task_type": "credit_risk_model_update",
+    "title": "LV credit card application scorecard recalibration",
+    "model_id": "MI-912",
+    "countries": [
+      "LV"
+    ],
+    "period": "2025-01..2025-04",
+    "owner": "Ilze",
+    "sensitivity_label": "Confidential",
+    "allowed_groups": [
+      "grp-credit-risk-lv"
+    ],
+    "source_pointers": [
+      "T-2025-01/CC_LV_Performance_Monitoring_Report_Q4-2024.docx",
+      "T-2025-01/DEVELOPMENT/Python/0_VINTAGE_ANALYSIS.ipynb",
+      "T-2025-01/DEVELOPMENT/Python/3_RECALIBRATION.ipynb",
+      "T-2025-01/DEVELOPMENT/SQL/APPLICATION_FEATURES.sql",
+      "T-2025-01/IMPLEMENTATION/test_example.json",
+      "T-2025-01/VALIDATION/Focused_Revalidation_Report_MI-912.pdf",
+      "T-2025-01/VALIDATION/Model_Committee_Minutes_2025-04.docx"
+    ],
+    "review": {
+      "status": "approved",
+      "reviewer": "Ilze",
+      "timestamp": "2026-11-02T15:25:01Z"
+    }
+  },
+  "body": {
+    "context": "The Q4 2024 monitoring report showed the LV credit card application scorecard (MI-912) drifting. Score PSI hit 0.27, which is red. Gini fell to 0.52 from 0.58 at development, and the 12-month bad rate rose to 3.3%. The report linked this to a change in applicant mix after the instant digital card launch in May 2024: younger applicants, lower declared income and more applications in November and December. The goal was to recalibrate the existing model under CRS-MU-01 §3.1, keeping features and bins, with a focused revalidation.",
+    "data": "The model uses application-date features for LV credit card applications. The feature set was unchanged in the 2025 recalibration. Bad is defined as 90+ days past due, measured over 12 months, because bad rates mature at about 12 months on book. The recalibration sample was applications from 2022-07 to 2023-06. Run 1 used an OOT window of 2023-07 to 2023-09 (3 months). The final run used 2023-07 to 2023-12 (6 months, including Q4). The vintage analysis found that November and December applications go bad more often (3.9% vs 2.8% for the rest of the year). The average 12-month bad rate for 2022-07 to 2023-12 was 3.1%.",
+    "method": "This was a recalibration, not a redevelopment. Features and bins were kept, and only the intercept and slope of the log-odds were re-estimated with a logistic regression on recent applications. The owner chose recalibration over a rebuild because OOT Gini stayed above 0.40 and no feature PSI was above 0.25. After the validator's challenge, the second run added an application-month (Q4) adjustment to the intercept. This was needed because the first calibration under-predicted bads in the December cohort.",
+    "results": "Final results: on the recalibration sample, Gini 0.56 and KS 0.41, with calibration passing. On the 6-month OOT sample, Gini 0.55, KS 0.40 and score PSI 0.07, with calibration passing. Run 1 (3-month OOT) had shown Gini 0.55 and score PSI 0.05, but it had not been tested on Q4. On the December cohort it predicted 2.9% against 4.0% observed, and the binomial test failed for grades 6–8. The validation thresholds were Gini >= 0.40 and score PSI < 0.10.",
+    "validation": "Model Validation report MV-2025-006 (validator E. Liepa) approved the model after a re-run, with one Low finding still open. VF-1 (Medium, sample design): the 3-month OOT window without Q4 was shorter than the 6 months that CRS-MU-01 §6.2 requires. It also missed the December peak. It was resolved on 2025-03-21 by extending the OOT window to July–December 2023 and re-estimating the intercept with a Q4 adjustment. Calibration then passed on all grades. The same finding type occurred earlier on MI-907 (MV-2024-031 VF-2). VF-2 (Low, documentation): the lineage of three bureau features (bureau_enquiries_6m, bureau_max_dpd_24m and the bureau snapshot date) is not documented. It is to be fixed at the next update and remains open. The owner reported that the re-run cost about 3 weeks.",
+    "implementation": "Two parity test cases (TC-01 and TC-02) were prepared for version 2025.1-recalibrated. Production scoring must match development on these cases for points and grade. Test outcomes, any parallel run, the go-live date and post-implementation monitoring are not documented in the sources.",
+    "lessons_learned": [
+      "For card products, always include a full Q4 in the OOT window so the December spending peak is tested.",
+      "Agree the OOT window with Model Validation at kickoff, not at validation. The same finding type had already appeared on MI-907.",
+      "Check seasonality by application month early. The vintage analysis notebook (0_VINTAGE_ANALYSIS.ipynb) already showed that Nov/Dec applications go bad more often.",
+      "Meet the minimum OOT length of 6 months required by CRS-MU-01 §6.2 from the first run, to avoid a re-run (about 3 weeks lost here).",
+      "Document the lineage of the bureau features before the next update, to close the open Low finding VF-2.",
+      "Reuse the vintage analysis notebook and the monitoring report layout for similar recalibrations."
+    ],
+    "artefact_index": [
+      {
+        "artefact_id": "T-2025-01/A01",
+        "task_id": "T-2025-01",
+        "path": "CC_LV_Performance_Monitoring_Report_Q4-2024.docx",
+        "file_type": "docx",
+        "role": "report",
+        "sensitivity_label": "Internal",
+        "size_bytes": 37454,
+        "extracted_chars": 1018,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-01/A02",
+        "task_id": "T-2025-01",
+        "path": "DEVELOPMENT/Python/0_VINTAGE_ANALYSIS.ipynb",
+        "file_type": "ipynb",
+        "role": "notebook",
+        "sensitivity_label": "Internal",
+        "size_bytes": 1727,
+        "extracted_chars": 921,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-01/A03",
+        "task_id": "T-2025-01",
+        "path": "DEVELOPMENT/Python/3_RECALIBRATION.ipynb",
+        "file_type": "ipynb",
+        "role": "notebook",
+        "sensitivity_label": "Internal",
+        "size_bytes": 2376,
+        "extracted_chars": 1301,
+        "pii_redactions": 1,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-01/A04",
+        "task_id": "T-2025-01",
+        "path": "DEVELOPMENT/SQL/APPLICATION_FEATURES.sql",
+        "file_type": "sql",
+        "role": "sql",
+        "sensitivity_label": "Internal",
+        "size_bytes": 1289,
+        "extracted_chars": 1276,
+        "pii_redactions": 2,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-01/A05",
+        "task_id": "T-2025-01",
+        "path": "IMPLEMENTATION/test_example.json",
+        "file_type": "json",
+        "role": "test",
+        "sensitivity_label": "Confidential",
+        "size_bytes": 742,
+        "extracted_chars": 766,
+        "pii_redactions": 2,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-01/A06",
+        "task_id": "T-2025-01",
+        "path": "VALIDATION/Focused_Revalidation_Report_MI-912.pdf",
+        "file_type": "pdf",
+        "role": "validation",
+        "sensitivity_label": "Confidential",
+        "size_bytes": 26581,
+        "extracted_chars": 1313,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-01/A07",
+        "task_id": "T-2025-01",
+        "path": "VALIDATION/Model_Committee_Minutes_2025-04.docx",
+        "file_type": "docx",
+        "role": "other",
+        "sensitivity_label": "Strictly Confidential",
+        "size_bytes": 36992,
+        "extracted_chars": 0,
+        "pii_redactions": 0,
+        "included": false,
+        "reason_if_excluded": "Strictly Confidential: metadata only"
+      }
+    ]
+  },
+  "source_citations": {
+    "context": [
+      "T-2025-01/A01",
+      "T-2025-01/retrospective"
+    ],
+    "data": [
+      "T-2025-01/A02",
+      "T-2025-01/A03",
+      "T-2025-01/A04",
+      "T-2025-01/A06"
+    ],
+    "method": [
+      "T-2025-01/A03",
+      "T-2025-01/A01",
+      "T-2025-01/retrospective",
+      "T-2025-01/A06"
+    ],
+    "results": [
+      "T-2025-01/A03",
+      "T-2025-01/A06"
+    ],
+    "validation": [
+      "T-2025-01/A06",
+      "T-2025-01/retrospective"
+    ],
+    "implementation": [
+      "T-2025-01/A05"
+    ],
+    "lessons_learned": [
+      "T-2025-01/retrospective",
+      "T-2025-01/A06",
+      "T-2025-01/A02"
+    ]
+  }
+}

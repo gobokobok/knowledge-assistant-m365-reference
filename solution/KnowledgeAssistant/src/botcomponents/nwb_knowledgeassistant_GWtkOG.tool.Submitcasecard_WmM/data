@@ -1,0 +1,44 @@
+kind: WorkflowTool
+workflowId: 4eff91e5-d13b-d616-2de7-b06b4e2e190a
+toolInputs:
+  - name: text
+    displayName: TaskId
+    description: TaskId of the task being closed, the same one used with Get closing questions.
+
+  - name: text_1
+    displayName: CardTitle
+    description: Short card title, normally the task name, e.g. Baltic behaviour scorecard v2.
+
+  - name: text_2
+    displayName: CardBody
+    description: "One JSON object on one line with exactly these keys: context, data, method, results, validation, implementation (each a text) and lessons_learned, artefact_index (each a list of texts). Built only from the owner's confirmed answers."
+
+  - name: text_3
+    displayName: SensitivityLabel
+    description: "Sensitivity label confirmed by the owner: Public, Internal, Confidential or Strictly Confidential."
+
+  - name: text_4
+    displayName: OwnerEmail
+    description: Email of the signed-in user (System.User.Email)
+    value:
+      kind: ContextVariableReference
+      name: Starttask.text_2
+
+  - name: text_5
+    displayName: Artefacts
+    description: "Confirmed artefacts: the items of the Get closing questions Artefacts list that the owner kept, unchanged, as one JSON list. Use [] if none."
+
+toolOutputs:
+  - name: drafturl
+    displayName: DraftUrl
+
+  - name: approvername
+    displayName: ApproverName
+
+  - name: message
+    displayName: Message
+
+connectionProperties:
+  $kind: ConnectionProperties
+  diagnostics:
+  mode: Invoker

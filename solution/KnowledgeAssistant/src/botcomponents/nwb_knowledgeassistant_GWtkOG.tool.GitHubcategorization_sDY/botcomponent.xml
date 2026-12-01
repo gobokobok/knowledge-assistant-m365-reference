@@ -1,0 +1,10 @@
+<botcomponent schemaname="nwb_knowledgeassistant_GWtkOG.tool.GitHubcategorization_sDY">
+  <componenttype>9</componenttype>
+  <iscustomizable>0</iscustomizable>
+  <name>GitHub categorization</name>
+  <parentbotid>
+    <schemaname>nwb_knowledgeassistant_GWtkOG</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

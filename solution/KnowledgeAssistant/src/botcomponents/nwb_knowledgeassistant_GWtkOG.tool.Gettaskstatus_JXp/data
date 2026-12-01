@@ -1,0 +1,65 @@
+kind: WorkflowTool
+workflowId: fadc1051-5460-c714-4ae2-3a63da8fb229
+toolInputs:
+  - name: text
+    displayName: TaskId
+    description: TaskId (format T-yyyy-nn) when the user asks about one task. Leave empty when the user asks for a list.
+
+  - name: text_1
+    displayName: Filter
+    description: "Only for lists: open (default), overdue, all, or a task type key: credit_risk_model_update, weekly_management_report, transaction_categorization_change. Leave empty for open tasks."
+
+  - name: text_2
+    displayName: CallerEmail
+    description: Email of the signed-in user (System.User.Email).
+    value:
+      kind: ContextVariableReference
+      name: Starttask.text_2
+
+toolOutputs:
+  - name: taskid
+    displayName: TaskId
+
+  - name: taskname
+    displayName: TaskName
+
+  - name: tasktype
+    displayName: TaskType
+
+  - name: owner
+    displayName: Owner
+
+  - name: status
+    displayName: Status
+
+  - name: startdate
+    displayName: StartDate
+
+  - name: deadline
+    displayName: Deadline
+
+  - name: daysleft
+    displayName: DaysLeft
+
+  - name: folderurl
+    displayName: FolderUrl
+
+  - name: progress
+    displayName: Progress
+
+  - name: playbookurl
+    displayName: PlaybookUrl
+
+  - name: tasktypeownername
+    displayName: TaskTypeOwnerName
+
+  - name: tasks
+    displayName: Tasks
+
+  - name: message
+    displayName: Message
+
+connectionProperties:
+  $kind: ConnectionProperties
+  diagnostics:
+  mode: Invoker

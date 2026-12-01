@@ -1,0 +1,199 @@
+{
+  "header": {
+    "task_id": "T-2025-07",
+    "task_type": "credit_risk_model_update",
+    "title": "LT/EE consumer loan PD model update",
+    "model_id": "MI-918",
+    "countries": [
+      "LT",
+      "EE"
+    ],
+    "period": "2025-06..2025-11",
+    "owner": "Anna",
+    "sensitivity_label": "Confidential",
+    "allowed_groups": [
+      "grp-credit-risk-lt",
+      "grp-credit-risk-ee"
+    ],
+    "source_pointers": [
+      "T-2025-07/DEVELOPMENT/Python/1_GOOD_BAD_CLASSIFICATION.ipynb",
+      "T-2025-07/DEVELOPMENT/Python/3_MODELING_LGBM.ipynb",
+      "T-2025-07/DEVELOPMENT/SQL/DEFAULTED_CLIENTS.sql",
+      "T-2025-07/Handover_call_transcript_2025-10-08.txt",
+      "T-2025-07/IMPLEMENTATION/FEATURE_FETCHING_LOGIC_DWH.sql",
+      "T-2025-07/LT_EE_PD_Performance_Monitoring_Report.docx",
+      "T-2025-07/VALIDATION/Model_Documentation_MI-918_v1.1.docx",
+      "T-2025-07/VALIDATION/Validation_Report_MI-918.pdf"
+    ],
+    "review": {
+      "status": "approved",
+      "reviewer": "Anna",
+      "timestamp": "2026-11-02T15:25:01Z"
+    }
+  },
+  "body": {
+    "context": "The previous consumer loan PD model for Lithuania and Estonia, MI-905, was falling behind. In Q1 2025 monitoring its Gini was 0.55 against 0.63 at development (flagged Red, a drop of 12.7%). Score PSI was 0.13 (Amber, 2nd quarter). The observed default rate was 4.6% against an average predicted PD of 3.2%. Two triggers were met, and monitoring recommended redeveloping rather than recalibrating because the features had lost power. The goal was a new model, MI-918, to replace MI-905 for 12-month PD on active consumer loans, with one model covering both LT and EE. It was the first machine-learning model in retail credit risk. Ownership passed from R. Petrauskienė to Anna in October 2025.",
+    "data": "The model uses loan snapshots from 2022-01 to 2024-03 with a 12-month performance window. Development covers 2022-01 to 2023-09. The out-of-time (OOT) sample covers 2023-10 to 2024-03, which is 6 months including Q4. A default is 90+ days past due on a material amount (above EUR 50 and 1% of exposure) within 12 months. The first version of the default flag (v1.0) left out the materiality threshold and gave a default rate of 4.1%. The corrected definition (v1.1, DEFAULTED_CLIENTS.sql) gives 3.4%.",
+    "method": "LightGBM is the champion model with 14 features. Monotone constraints are applied to the 6 delinquency and utilisation features. A logistic regression scorecard is kept as challenger. The standard (CRS-MU-01 §7.1) requires a scorecard, so using LightGBM is a deviation covered by methodology exception EX-2025-04 (Model Risk Committee, 2025-07-15, valid until 2026-07-15). The exception requires the challenger and explainability evidence acceptable to Model Validation. LightGBM was chosen for its +0.06 OOT Gini gain over the challenger. Explainability rests on SHAP: global importance, dependence plots, and reason codes from the top 3 SHAP contributions of each decision. The OOT window was set at 6 months including Q4, following a lesson from T-2025-01.",
+    "results": "After the default definition fix (v1.1), the LightGBM champion has Gini 0.71 on development and 0.67 OOT, KS 0.51 OOT and score PSI 0.05. The logistic regression challenger has Gini 0.65 on development and 0.61 OOT, KS 0.46 OOT and score PSI 0.04. Both models are above the validation thresholds (Gini >= 0.40, PSI < 0.10). The two models agree on 92% of approve/decline decisions at the current cut-off.",
+    "validation": "Model Validation (report MV-2025-019, validator E. Liepa) did not approve v1.0 as submitted. It approved v1.1 with conditions on 2025-10-27. There were two findings. VF-1 (High, default definition): the flag lacked the CRS-MU-01 §5.2 materiality threshold and the shared DEFAULT_DEFINITION.sql was not used, so defaults were overstated (4.1% vs 3.4%). It was fixed in DEFAULTED_CLIENTS.sql v1.1, the model was re-estimated, and the finding was closed. VF-2 (Medium, explainability): LightGBM replaced the scorecard without evidence that individual decisions can be explained. The SHAP-based justification was added in documentation v1.1 section 5 and the finding was closed with monitoring conditions. The conditions are SHAP drift and champion–challenger agreement in quarterly monitoring, and a re-assessment at the next update of whether a scorecard is sufficient.",
+    "implementation": "Production features come from FEATURE_FETCHING_LOGIC_DWH.sql (14 features), which must match the development features. A parity test on 500 synthetic test cases showed zero differences. A parallel run with MI-905 is documented for October 2025. At handover on 2025-10-08 it was already set up and a test customer's scores matched. The results of the parallel run are not documented in the sources. Quarterly monitoring adds SHAP drift on the top 5 features and the champion–challenger agreement rate.",
+    "lessons_learned": [
+      "Start from the shared DEFAULT_DEFINITION.sql (from T-2024-03) instead of writing a new default flag. Our own flag missed the materiality threshold and cost about 2 weeks to re-run.",
+      "Agree the explainability evidence with Model Validation when the methodology exception is requested, not after validation.",
+      "Keep a 6-month OOT window that includes Q4. It followed the T-2025-01 lesson and validation had no comment on it.",
+      "The SHAP reason-code section of 3_MODELING_LGBM.ipynb and DEFAULTED_CLIENTS.sql v1.1 are reusable artefacts for future models.",
+      "Exception EX-2025-04 expires on 2026-07-15, so the next update must decide between LightGBM with a new exception and a return to a scorecard."
+    ],
+    "artefact_index": [
+      {
+        "artefact_id": "T-2025-07/A01",
+        "task_id": "T-2025-07",
+        "path": "DEVELOPMENT/Python/1_GOOD_BAD_CLASSIFICATION.ipynb",
+        "file_type": "ipynb",
+        "role": "notebook",
+        "sensitivity_label": "Internal",
+        "size_bytes": 1866,
+        "extracted_chars": 963,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-07/A02",
+        "task_id": "T-2025-07",
+        "path": "DEVELOPMENT/Python/3_MODELING_LGBM.ipynb",
+        "file_type": "ipynb",
+        "role": "notebook",
+        "sensitivity_label": "Internal",
+        "size_bytes": 2788,
+        "extracted_chars": 1680,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-07/A03",
+        "task_id": "T-2025-07",
+        "path": "DEVELOPMENT/SQL/DEFAULTED_CLIENTS.sql",
+        "file_type": "sql",
+        "role": "sql",
+        "sensitivity_label": "Internal",
+        "size_bytes": 1109,
+        "extracted_chars": 1107,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-07/A04",
+        "task_id": "T-2025-07",
+        "path": "Handover_call_transcript_2025-10-08.txt",
+        "file_type": "txt",
+        "role": "transcript",
+        "sensitivity_label": "Internal",
+        "size_bytes": 2215,
+        "extracted_chars": 2205,
+        "pii_redactions": 4,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-07/A05",
+        "task_id": "T-2025-07",
+        "path": "IMPLEMENTATION/FEATURE_FETCHING_LOGIC_DWH.sql",
+        "file_type": "sql",
+        "role": "sql",
+        "sensitivity_label": "Internal",
+        "size_bytes": 1662,
+        "extracted_chars": 1660,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-07/A06",
+        "task_id": "T-2025-07",
+        "path": "LT_EE_PD_Performance_Monitoring_Report.docx",
+        "file_type": "docx",
+        "role": "report",
+        "sensitivity_label": "Internal",
+        "size_bytes": 37300,
+        "extracted_chars": 776,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-07/A07",
+        "task_id": "T-2025-07",
+        "path": "VALIDATION/Model_Documentation_MI-918_v1.1.docx",
+        "file_type": "docx",
+        "role": "documentation",
+        "sensitivity_label": "Confidential",
+        "size_bytes": 37873,
+        "extracted_chars": 1828,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2025-07/A08",
+        "task_id": "T-2025-07",
+        "path": "VALIDATION/Validation_Report_MI-918.pdf",
+        "file_type": "pdf",
+        "role": "validation",
+        "sensitivity_label": "Confidential",
+        "size_bytes": 27763,
+        "extracted_chars": 2014,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      }
+    ]
+  },
+  "source_citations": {
+    "context": [
+      "T-2025-07/A06",
+      "T-2025-07/A07",
+      "T-2025-07/retrospective",
+      "T-2025-07/A08"
+    ],
+    "data": [
+      "T-2025-07/A02",
+      "T-2025-07/A03",
+      "T-2025-07/A07",
+      "T-2025-07/A08"
+    ],
+    "method": [
+      "T-2025-07/A02",
+      "T-2025-07/A07",
+      "T-2025-07/A08",
+      "T-2025-07/A04",
+      "T-2025-07/retrospective"
+    ],
+    "results": [
+      "T-2025-07/A02",
+      "T-2025-07/A07",
+      "T-2025-07/A08"
+    ],
+    "validation": [
+      "T-2025-07/A08",
+      "T-2025-07/A03",
+      "T-2025-07/A07",
+      "T-2025-07/A04",
+      "T-2025-07/retrospective"
+    ],
+    "implementation": [
+      "T-2025-07/A05",
+      "T-2025-07/A07",
+      "T-2025-07/A04"
+    ],
+    "lessons_learned": [
+      "T-2025-07/retrospective",
+      "T-2025-07/A04",
+      "T-2025-07/A08",
+      "T-2025-07/A07"
+    ]
+  }
+}

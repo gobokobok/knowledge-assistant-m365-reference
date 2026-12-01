@@ -1,0 +1,11 @@
+<botcomponent schemaname="nwb_knowledgeassistant_GWtkOG.tool.Starttask_44d">
+  <componenttype>9</componenttype>
+  <description>Starts a new task: creates the task folder from the task type's template, registers the task, and returns the folder link and the playbook. Use when a user wants to start, begin or set up a new task.</description>
+  <iscustomizable>0</iscustomizable>
+  <name>Start task</name>
+  <parentbotid>
+    <schemaname>nwb_knowledgeassistant_GWtkOG</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

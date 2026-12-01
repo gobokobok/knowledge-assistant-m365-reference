@@ -1,0 +1,11 @@
+<botcomponent schemaname="nwb_knowledgeassistant_GWtkOG.tool.Gettaskstatus_JXp">
+  <componenttype>9</componenttype>
+  <description>Read-only. Returns the status of one task (dates, days left or overdue, folder progress, playbook, approver) or a list of tasks the signed-in user may see: their own tasks and all tasks of the task types they own. Use it for questions about open, overdue or specific tasks.</description>
+  <iscustomizable>0</iscustomizable>
+  <name>Get task status</name>
+  <parentbotid>
+    <schemaname>nwb_knowledgeassistant_GWtkOG</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

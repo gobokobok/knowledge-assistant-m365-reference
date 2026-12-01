@@ -1,0 +1,11 @@
+<botcomponent schemaname="nwb_knowledgeassistant_GWtkOG.KnowledgeLibrary_6hQenK6rx7L56N6ginwQ8">
+  <componenttype>16</componenttype>
+  <description>Approved case cards (lessons per finished task) and playbooks (best way per task type) for the analytics teams.</description>
+  <iscustomizable>0</iscustomizable>
+  <name>KnowledgeLibrary</name>
+  <parentbotid>
+    <schemaname>nwb_knowledgeassistant_GWtkOG</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

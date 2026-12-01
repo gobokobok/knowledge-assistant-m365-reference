@@ -1,0 +1,17 @@
+<botcomponent_workflowset>
+  <botcomponent_workflow botcomponentid.schemaname="nwb_knowledgeassistant_GWtkOG.tool.Getclosingquestions_aF_" workflowid.workflowid="6e5f1178-9145-977c-3176-da756d02e13b">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_workflow>
+  <botcomponent_workflow botcomponentid.schemaname="nwb_knowledgeassistant_GWtkOG.tool.Gettaskstatus_JXp" workflowid.workflowid="fadc1051-5460-c714-4ae2-3a63da8fb229">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_workflow>
+  <botcomponent_workflow botcomponentid.schemaname="nwb_knowledgeassistant_GWtkOG.tool.Processartefacts_H9K" workflowid.workflowid="edbe38fe-bc89-671a-a37d-518e056e8d6e">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_workflow>
+  <botcomponent_workflow botcomponentid.schemaname="nwb_knowledgeassistant_GWtkOG.tool.Starttask_44d" workflowid.workflowid="7b2c8ce0-1377-aaa7-6cad-5cc109570f30">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_workflow>
+  <botcomponent_workflow botcomponentid.schemaname="nwb_knowledgeassistant_GWtkOG.tool.Submitcasecard_WmM" workflowid.workflowid="4eff91e5-d13b-d616-2de7-b06b4e2e190a">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_workflow>
+</botcomponent_workflowset>

@@ -1,0 +1,8 @@
+{
+  "environmentvariablevalues": {
+    "environmentvariablevalue": {
+      "iscustomizable": "1",
+      "value": "https://<tenant>.sharepoint.com/sites/knowledge-hub"
+    }
+  }
+}

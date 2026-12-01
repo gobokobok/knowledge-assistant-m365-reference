@@ -1,0 +1,8 @@
+<botcomponent_connectionreferenceset>
+  <botcomponent_connectionreference botcomponentid.schemaname="nwb_draft_wjiXD0.tool.WorkIQMCPServer_75N" connectionreferenceid.connectionreferencelogicalname="nwb_draft_wjiXD0.cr.shared_workiqmcp.shared-workiqmcp-3d7c2e93-97a5-4d06-8ea0-b81aa0c3ce5e">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_connectionreference>
+  <botcomponent_connectionreference botcomponentid.schemaname="nwb_knowledgeassistant_GWtkOG.tool.GitHubcategorization_sDY" connectionreferenceid.connectionreferencelogicalname="nwb_knowledgeassistant_GWtkOG.cr.shared_nwb-5fgithub-.039f9cdb281a426ebc1015871c84df3c">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_connectionreference>
+</botcomponent_connectionreferenceset>

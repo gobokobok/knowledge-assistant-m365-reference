@@ -1,0 +1,10 @@
+<botcomponent schemaname="Default_FeedbackCollectionBotSettings_hglr-q">
+  <componenttype>18</componenttype>
+  <iscustomizable>0</iscustomizable>
+  <name>Feedback</name>
+  <parentbotid>
+    <schemaname>nwb_knowledgeassistant_GWtkOG</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

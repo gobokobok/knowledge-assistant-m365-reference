@@ -1,0 +1,10 @@
+<botcomponent schemaname="nwb_draft_wjiXD0.iqCapability.mail_4_N">
+  <componenttype>9</componenttype>
+  <iscustomizable>0</iscustomizable>
+  <name>mail</name>
+  <parentbotid>
+    <schemaname>nwb_knowledgeassistant_GWtkOG</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

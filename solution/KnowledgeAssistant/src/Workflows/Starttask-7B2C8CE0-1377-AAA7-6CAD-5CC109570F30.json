@@ -1,0 +1,1034 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "api": {
+          "name": "shared_sharepointonline"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "nwb_sharedsharepointonline_45c8c"
+        },
+        "runtimeSource": "invoker"
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "KB Site (nwb_KBSite)": {
+          "defaultValue": "https://<tenant>.sharepoint.com/sites/knowledge-hub",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_KBSite"
+          }
+        },
+        "Task Types list (nwb_TaskTypeslist)": {
+          "defaultValue": "Task Types",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskTypeslist"
+          }
+        },
+        "Task Register list (nwb_TaskRegisterlist)": {
+          "defaultValue": "Task Register",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskRegisterlist"
+          }
+        },
+        "Templates library (nwb_Templateslibrary)": {
+          "defaultValue": "Templates",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_Templateslibrary"
+          }
+        },
+        "Task Workspaces library (nwb_TaskWorkspaceslibrary)": {
+          "defaultValue": "Task Workspaces",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskWorkspaceslibrary"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "TaskType",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "Task type key from the Task Types list, e.g. credit_risk_model_update"
+                },
+                "text_1": {
+                  "title": "TaskName",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "Short task name, e.g. Baltic behaviour scorecard v2"
+                },
+                "text_2": {
+                  "title": "OwnerEmail",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "Not used any more: the flow reads the signed-in user from SharePoint (Get_signed_in_user)."
+                },
+                "text_3": {
+                  "title": "Deadline",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "Deadline as yyyy-MM-dd"
+                }
+              },
+              "required": [
+                "text",
+                "text_1",
+                "text_2",
+                "text_3"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Get_signed_in_user": {
+          "type": "OpenApiConnection",
+          "description": "Who is asking: the signed-in user from SharePoint (this flow uses the caller's own connection). Used instead of the email the agent passes in.",
+          "runAfter": {},
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/currentuser?$select=Email,Title,LoginName",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Who is asking: the signed-in user from SharePoint (this flow uses the caller's own connection). Used instead of the email the agent passes in."
+          }
+        },
+        "Get_task_type": {
+          "type": "OpenApiConnection",
+          "description": "Reads the Task Types row whose Key equals the requested task type: display name, department, owner and current playbook link.",
+          "runAfter": {
+            "Get_signed_in_user": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Types list (nwb_TaskTypeslist)'), '''', '''''')}')/items?$filter=Title eq '@{replace(triggerBody()?['text'], '''', '''''')}'&$select=Id,Title,TaskTypeDisplayName,Department,CurrentPlaybookUrl,TaskTypeOwner/Title,TaskTypeOwner/EMail&$expand=TaskTypeOwner&$top=1",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Reads the Task Types row whose Key equals the requested task type: display name, department, owner and current playbook link."
+          }
+        },
+        "Check_task_type_exists": {
+          "type": "If",
+          "description": "Stops with a clear message if the task type is not in the Task Types list.",
+          "runAfter": {
+            "Get_task_type": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "equals": [
+              "@length(body('Get_task_type')?['value'])",
+              0
+            ]
+          },
+          "actions": {
+            "Reply_unknown_task_type": {
+              "type": "Response",
+              "kind": "Skills",
+              "description": "Tells the agent the task type is unknown; nothing was created.",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 200,
+                "body": {
+                  "taskid": "",
+                  "folderurl": "",
+                  "playbookurl": "",
+                  "tasktypeownername": "",
+                  "message": "@concat('Task type ''', triggerBody()?['text'], ''' is not in the Task Types list, so no task was started.')"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taskid": {
+                      "title": "TaskId",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "folderurl": {
+                      "title": "FolderUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "playbookurl": {
+                      "title": "PlaybookUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktypeownername": {
+                      "title": "TaskTypeOwnerName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                }
+              },
+              "metadata": {
+                "description": "Tells the agent the task type is unknown; nothing was created."
+              }
+            },
+            "Stop_unknown_task_type": {
+              "type": "Terminate",
+              "description": "Ends the run after the reply.",
+              "runAfter": {
+                "Reply_unknown_task_type": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "metadata": {
+            "description": "Stops with a clear message if the task type is not in the Task Types list."
+          }
+        },
+        "Get_task_type_details": {
+          "type": "Compose",
+          "description": "The found Task Types row, used by the steps below.",
+          "inputs": "@first(body('Get_task_type')?['value'])",
+          "runAfter": {
+            "Check_task_type_exists": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "The found Task Types row, used by the steps below."
+          }
+        },
+        "Find_Task_Register_list": {
+          "type": "OpenApiConnection",
+          "description": "Looks up the Task Register list by its display name (environment variable) and returns its folder address, used to build paths below.",
+          "runAfter": {
+            "Get_task_type_details": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/RootFolder?$select=ServerRelativeUrl",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Looks up the Task Register list by its display name (environment variable) and returns its folder address, used to build paths below."
+          }
+        },
+        "Find_Templates_library": {
+          "type": "OpenApiConnection",
+          "description": "Looks up the Templates library by its display name (environment variable) and returns its folder address, used to build paths below.",
+          "runAfter": {
+            "Find_Task_Register_list": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Templates library (nwb_Templateslibrary)'), '''', '''''')}')/RootFolder?$select=ServerRelativeUrl",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Looks up the Templates library by its display name (environment variable) and returns its folder address, used to build paths below."
+          }
+        },
+        "Find_Task_Workspaces_library": {
+          "type": "OpenApiConnection",
+          "description": "Looks up the Task Workspaces library by its display name (environment variable) and returns its folder address, used to build paths below.",
+          "runAfter": {
+            "Find_Templates_library": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Workspaces library (nwb_TaskWorkspaceslibrary)'), '''', '''''')}')/RootFolder?$select=ServerRelativeUrl",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Looks up the Task Workspaces library by its display name (environment variable) and returns its folder address, used to build paths below."
+          }
+        },
+        "Find_recent_tasks": {
+          "type": "OpenApiConnection",
+          "description": "Duplicate guard: lists Task Register rows created in the last 10 minutes (TaskId, name, folder link, owner), newest first.",
+          "runAfter": {
+            "Find_Task_Workspaces_library": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/items?$filter=Created ge datetime'@{formatDateTime(addMinutes(utcNow(), -10), 's')}Z'&$select=Id,Title,TaskName,FolderUrl,Created,Owner/EMail&$expand=Owner&$orderby=Created desc&$top=50",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Duplicate guard: lists Task Register rows created in the last 10 minutes (TaskId, name, folder link, owner), newest first."
+          }
+        },
+        "Find_matching_task": {
+          "type": "Query",
+          "runAfter": {
+            "Find_recent_tasks": [
+              "Succeeded"
+            ]
+          },
+          "description": "Duplicate guard: keeps recent rows with the same TaskName and owner email (case and outer spaces ignored).",
+          "inputs": {
+            "from": "@body('Find_recent_tasks')?['value']",
+            "where": "@and(equals(toLower(trim(coalesce(item()?['TaskName'], ''))), toLower(trim(triggerBody()?['text_1']))), equals(toLower(coalesce(item()?['Owner']?['EMail'], '')), toLower(trim(body('Get_signed_in_user')?['Email']))))"
+          },
+          "metadata": {
+            "description": "Duplicate guard: keeps recent rows with the same TaskName and owner email (case and outer spaces ignored)."
+          }
+        },
+        "Check_already_started": {
+          "type": "If",
+          "runAfter": {
+            "Find_matching_task": [
+              "Succeeded"
+            ]
+          },
+          "description": "Duplicate guard: if the same task was started in the last 10 minutes, returns that task instead of creating a new one.",
+          "expression": {
+            "greater": [
+              "@length(body('Find_matching_task'))",
+              0
+            ]
+          },
+          "actions": {
+            "Reply_existing_task": {
+              "type": "Response",
+              "kind": "Skills",
+              "runAfter": {},
+              "description": "Returns the already-started task (its TaskId and folder) to the agent; nothing new is created.",
+              "inputs": {
+                "statusCode": 200,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taskid": {
+                      "title": "TaskId",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "folderurl": {
+                      "title": "FolderUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "playbookurl": {
+                      "title": "PlaybookUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktypeownername": {
+                      "title": "TaskTypeOwnerName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                },
+                "body": {
+                  "taskid": "@{first(body('Find_matching_task'))?['Title']}",
+                  "folderurl": "@{coalesce(first(body('Find_matching_task'))?['FolderUrl']?['Url'], '')}",
+                  "playbookurl": "@{coalesce(outputs('Get_task_type_details')?['CurrentPlaybookUrl']?['Url'], '')}",
+                  "tasktypeownername": "@{coalesce(outputs('Get_task_type_details')?['TaskTypeOwner']?['Title'], '')}",
+                  "message": "This task was already started."
+                }
+              },
+              "metadata": {
+                "description": "Returns the already-started task (its TaskId and folder) to the agent; nothing new is created."
+              }
+            },
+            "Stop_already_started": {
+              "type": "Terminate",
+              "runAfter": {
+                "Reply_existing_task": [
+                  "Succeeded"
+                ]
+              },
+              "description": "Ends the run after the reply.",
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "metadata": {
+            "description": "Duplicate guard: if the same task was started in the last 10 minutes, returns that task instead of creating a new one."
+          }
+        },
+        "Count_this_years_tasks": {
+          "type": "OpenApiConnection",
+          "description": "Lists Task Register rows whose TaskId starts with T-<this year>- to work out the next number.",
+          "runAfter": {
+            "Check_already_started": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/items?$filter=startswith(Title,'T-@{formatDateTime(utcNow(), 'yyyy')}-')&$select=Id&$top=5000",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Lists Task Register rows whose TaskId starts with T-<this year>- to work out the next number."
+          }
+        },
+        "Build_task_id": {
+          "type": "Compose",
+          "description": "New TaskId: T-<year>-<number of this year's tasks + 1, two digits>, e.g. T-2026-01.",
+          "inputs": "@concat('T-', formatDateTime(utcNow(), 'yyyy'), '-', formatNumber(add(length(body('Count_this_years_tasks')?['value']), 1), '00'))",
+          "runAfter": {
+            "Count_this_years_tasks": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "New TaskId: T-<year>-<number of this year's tasks + 1, two digits>, e.g. T-2026-01."
+          }
+        },
+        "Build_folder_name": {
+          "type": "Compose",
+          "description": "Task folder name: '<TaskId> - <TaskName>'.",
+          "inputs": "@concat(outputs('Build_task_id'), ' - ', triggerBody()?['text_1'])",
+          "runAfter": {
+            "Build_task_id": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Task folder name: '<TaskId> - <TaskName>'."
+          }
+        },
+        "Build_folder_path": {
+          "type": "Compose",
+          "description": "Server-relative path of the new folder: <Task Workspaces library>/<task type>/<folder name>.",
+          "inputs": "@concat(body('Find_Task_Workspaces_library')?['ServerRelativeUrl'], '/', triggerBody()?['text'], '/', outputs('Build_folder_name'))",
+          "runAfter": {
+            "Build_folder_name": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Server-relative path of the new folder: <Task Workspaces library>/<task type>/<folder name>."
+          }
+        },
+        "Build_folder_url": {
+          "type": "Compose",
+          "description": "Clickable (URL-encoded) link to the new folder, stored in the Task Register and returned to the agent.",
+          "inputs": "@concat('https://', uriHost(parameters('KB Site (nwb_KBSite)')), body('Find_Task_Workspaces_library')?['ServerRelativeUrl'], '/', uriComponent(triggerBody()?['text']), '/', uriComponent(outputs('Build_folder_name')))",
+          "runAfter": {
+            "Build_folder_path": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Clickable (URL-encoded) link to the new folder, stored in the Task Register and returned to the agent."
+          }
+        },
+        "Create_task_folder": {
+          "type": "OpenApiConnection",
+          "description": "Creates the task folder under Task Workspaces/<task type>.",
+          "runAfter": {
+            "Build_folder_url": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/folders/AddUsingPath(decodedurl='@{replace(outputs('Build_folder_path'), '''', '''''')}')",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              },
+              "parameters/body": "{}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Creates the task folder under Task Workspaces/<task type>."
+          }
+        },
+        "Get_template_subfolders": {
+          "type": "OpenApiConnection",
+          "description": "Lists the subfolders of Templates/<task type> (e.g. 01 Data … 05 Reporting).",
+          "runAfter": {
+            "Create_task_folder": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/GetFolderByServerRelativePath(decodedurl='@{replace(concat(body('Find_Templates_library')?['ServerRelativeUrl'], '/', triggerBody()?['text']), '''', '''''')}')/Folders?$select=Name,ServerRelativeUrl",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Lists the subfolders of Templates/<task type> (e.g. 01 Data … 05 Reporting)."
+          }
+        },
+        "Copy_template_subfolders": {
+          "type": "Foreach",
+          "description": "Copies each template subfolder, with its README.md, into the new task folder (one at a time).",
+          "foreach": "@body('Get_template_subfolders')?['value']",
+          "runAfter": {
+            "Get_template_subfolders": [
+              "Succeeded"
+            ]
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "repetitions": 1
+            }
+          },
+          "actions": {
+            "Build_copy_request": {
+              "type": "Compose",
+              "description": "Source and target of this copy, as full URLs.",
+              "inputs": {
+                "srcPath": {
+                  "DecodedUrl": "@concat(concat('https://', uriHost(parameters('KB Site (nwb_KBSite)'))), items('Copy_template_subfolders')?['ServerRelativeUrl'])"
+                },
+                "destPath": {
+                  "DecodedUrl": "@concat(concat('https://', uriHost(parameters('KB Site (nwb_KBSite)'))), outputs('Build_folder_path'), '/', items('Copy_template_subfolders')?['Name'])"
+                },
+                "options": {
+                  "KeepBoth": false,
+                  "ResetAuthorAndCreatedOnCopy": true,
+                  "ShouldBypassSharedLocks": true
+                }
+              },
+              "runAfter": {},
+              "metadata": {
+                "description": "Source and target of this copy, as full URLs."
+              }
+            },
+            "Copy_subfolder": {
+              "type": "OpenApiConnection",
+              "description": "Copies one template subfolder (and the files in it) into the task folder.",
+              "runAfter": {
+                "Build_copy_request": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/SP.MoveCopyUtil.CopyFolderByPath()",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  },
+                  "parameters/body": "@{outputs('Build_copy_request')}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "metadata": {
+                "description": "Copies one template subfolder (and the files in it) into the task folder."
+              }
+            }
+          },
+          "metadata": {
+            "description": "Copies each template subfolder, with its README.md, into the new task folder (one at a time)."
+          }
+        },
+        "Build_folder_details": {
+          "type": "Compose",
+          "description": "Values for the task folder's columns: TaskId, TaskType, Owner, Status.",
+          "inputs": {
+            "formValues": [
+              {
+                "FieldName": "TaskId",
+                "FieldValue": "@{outputs('Build_task_id')}"
+              },
+              {
+                "FieldName": "TaskType",
+                "FieldValue": "@{triggerBody()?['text']}"
+              },
+              {
+                "FieldName": "Owner",
+                "FieldValue": "@concat('[{\"Key\":\"i:0#.f|membership|', body('Get_signed_in_user')?['Email'], '\"}]')"
+              },
+              {
+                "FieldName": "Status",
+                "FieldValue": "In progress"
+              }
+            ],
+            "bNewDocumentUpdate": false
+          },
+          "runAfter": {
+            "Copy_template_subfolders": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Values for the task folder's columns: TaskId, TaskType, Owner, Status."
+          }
+        },
+        "Set_task_folder_details": {
+          "type": "OpenApiConnection",
+          "description": "Writes TaskId, TaskType, Owner and Status = In progress on the task folder.",
+          "runAfter": {
+            "Build_folder_details": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/GetFolderByServerRelativePath(decodedurl='@{replace(outputs('Build_folder_path'), '''', '''''')}')/ListItemAllFields/ValidateUpdateListItem()",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              },
+              "parameters/body": "@{outputs('Build_folder_details')}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Writes TaskId, TaskType, Owner and Status = In progress on the task folder."
+          }
+        },
+        "Build_register_row": {
+          "type": "Compose",
+          "description": "Values for the new Task Register row. Dates are M/d/yyyy because the site uses English (US) regional settings.",
+          "inputs": {
+            "listItemCreateInfo": {
+              "FolderPath": {
+                "DecodedUrl": "@{body('Find_Task_Register_list')?['ServerRelativeUrl']}"
+              },
+              "UnderlyingObjectType": 0
+            },
+            "formValues": [
+              {
+                "FieldName": "Title",
+                "FieldValue": "@{outputs('Build_task_id')}"
+              },
+              {
+                "FieldName": "TaskName",
+                "FieldValue": "@{triggerBody()?['text_1']}"
+              },
+              {
+                "FieldName": "TaskType",
+                "FieldValue": "@{string(outputs('Get_task_type_details')?['Id'])}"
+              },
+              {
+                "FieldName": "Owner",
+                "FieldValue": "@concat('[{\"Key\":\"i:0#.f|membership|', body('Get_signed_in_user')?['Email'], '\"}]')"
+              },
+              {
+                "FieldName": "Department",
+                "FieldValue": "@{outputs('Get_task_type_details')?['Department']}"
+              },
+              {
+                "FieldName": "StartDate",
+                "FieldValue": "@{formatDateTime(utcNow(), 'M/d/yyyy')}"
+              },
+              {
+                "FieldName": "Deadline",
+                "FieldValue": "@{formatDateTime(triggerBody()?['text_3'], 'M/d/yyyy')}"
+              },
+              {
+                "FieldName": "Status",
+                "FieldValue": "In progress"
+              },
+              {
+                "FieldName": "FolderUrl",
+                "FieldValue": "@{concat(outputs('Build_folder_url'), ', ', outputs('Build_folder_name'))}"
+              },
+              {
+                "FieldName": "CreatedVia",
+                "FieldValue": "Agent"
+              }
+            ],
+            "bNewDocumentUpdate": false
+          },
+          "runAfter": {
+            "Set_task_folder_details": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Values for the new Task Register row. Dates are M/d/yyyy because the site uses English (US) regional settings."
+          }
+        },
+        "Add_to_Task_Register": {
+          "type": "OpenApiConnection",
+          "description": "Creates the Task Register row for the new task (Status In progress, CreatedVia Agent, link to the folder).",
+          "runAfter": {
+            "Build_register_row": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "POST",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/AddValidateUpdateItemUsingPath()",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              },
+              "parameters/body": "@{outputs('Build_register_row')}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Creates the Task Register row for the new task (Status In progress, CreatedVia Agent, link to the folder)."
+          }
+        },
+        "Find_field_errors": {
+          "type": "Query",
+          "description": "SharePoint reports per-field problems inside a successful reply; this picks them out.",
+          "runAfter": {
+            "Add_to_Task_Register": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "from": "@union(body('Set_task_folder_details')?['value'], body('Add_to_Task_Register')?['value'])",
+            "where": "@equals(item()?['HasException'], true)"
+          },
+          "metadata": {
+            "description": "SharePoint reports per-field problems inside a successful reply; this picks them out."
+          }
+        },
+        "List_failed_fields": {
+          "type": "Select",
+          "description": "Names of the fields that could not be saved.",
+          "runAfter": {
+            "Find_field_errors": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "from": "@body('Find_field_errors')",
+            "select": "@concat(item()?['FieldName'], ': ', item()?['ErrorMessage'])"
+          },
+          "metadata": {
+            "description": "Names of the fields that could not be saved."
+          }
+        },
+        "Check_for_field_errors": {
+          "type": "If",
+          "description": "If any field failed, tells the agent which ones instead of reporting success.",
+          "runAfter": {
+            "List_failed_fields": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "greater": [
+              "@length(body('List_failed_fields'))",
+              0
+            ]
+          },
+          "actions": {
+            "Reply_field_errors": {
+              "type": "Response",
+              "kind": "Skills",
+              "description": "Reports the task as created but with fields that need fixing.",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 200,
+                "body": {
+                  "taskid": "@{outputs('Build_task_id')}",
+                  "folderurl": "@{outputs('Build_folder_url')}",
+                  "playbookurl": "@{coalesce(outputs('Get_task_type_details')?['CurrentPlaybookUrl']?['Url'], '')}",
+                  "tasktypeownername": "@{coalesce(outputs('Get_task_type_details')?['TaskTypeOwner']?['Title'], '')}",
+                  "message": "@{concat('Task ', outputs('Build_task_id'), ' was created, but these fields could not be saved: ', join(body('List_failed_fields'), '; '))}"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taskid": {
+                      "title": "TaskId",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "folderurl": {
+                      "title": "FolderUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "playbookurl": {
+                      "title": "PlaybookUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktypeownername": {
+                      "title": "TaskTypeOwnerName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                }
+              },
+              "metadata": {
+                "description": "Reports the task as created but with fields that need fixing."
+              }
+            },
+            "Stop_field_errors": {
+              "type": "Terminate",
+              "description": "Ends the run after the reply.",
+              "runAfter": {
+                "Reply_field_errors": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "metadata": {
+            "description": "If any field failed, tells the agent which ones instead of reporting success."
+          }
+        },
+        "Reply_to_agent": {
+          "type": "Response",
+          "kind": "Skills",
+          "description": "Returns the new TaskId, folder link, playbook link, task-type owner and a one-sentence summary to the agent.",
+          "runAfter": {
+            "Check_for_field_errors": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "taskid": "@{outputs('Build_task_id')}",
+              "folderurl": "@{outputs('Build_folder_url')}",
+              "playbookurl": "@{coalesce(outputs('Get_task_type_details')?['CurrentPlaybookUrl']?['Url'], '')}",
+              "tasktypeownername": "@{coalesce(outputs('Get_task_type_details')?['TaskTypeOwner']?['Title'], '')}",
+              "message": "@{concat('Started ', outputs('Build_task_id'), ' \"', triggerBody()?['text_1'], '\" (', outputs('Get_task_type_details')?['TaskTypeDisplayName'], ', due ', triggerBody()?['text_3'], ') with ', string(length(body('Get_template_subfolders')?['value'])), ' template folders', if(empty(coalesce(outputs('Get_task_type_details')?['CurrentPlaybookUrl']?['Url'], '')), '; there is no playbook for this task type yet.', '; the current playbook is linked.'))}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "taskid": {
+                  "title": "TaskId",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "folderurl": {
+                  "title": "FolderUrl",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "playbookurl": {
+                  "title": "PlaybookUrl",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "tasktypeownername": {
+                  "title": "TaskTypeOwnerName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "message": {
+                  "title": "Message",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                }
+              }
+            }
+          },
+          "metadata": {
+            "description": "Returns the new TaskId, folder link, playbook link, task-type owner and a one-sentence summary to the agent."
+          }
+        }
+      },
+      "outputs": {},
+      "metadata": {
+        "telemetryMetadata": {
+          "creationSource": "WorkflowDesigner",
+          "modifiedSources": "WorkflowDesigner"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

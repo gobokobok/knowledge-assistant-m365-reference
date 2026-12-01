@@ -1,0 +1,23 @@
+# Local config and secrets
+.env
+.env.*
+!.env.example
+*.pfx
+*.pem
+*.key
+*.cer
+
+# Packed solution zips (we commit the unpacked source only)
+*.zip
+
+# Build output from pac solution build
+solution/**/bin/
+solution/**/obj/
+
+# OS / editor
+.DS_Store
+.vscode/
+*.log
+
+# handover package output
+handover/dist/

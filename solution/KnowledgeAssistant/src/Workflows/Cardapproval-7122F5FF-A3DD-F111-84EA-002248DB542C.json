@@ -1,0 +1,1057 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "nwb_sharedsharepointonline_45c8c"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "nwb_sharedapprovals_7e491"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      },
+      "shared_teams": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "nwb_sharedteams_907cd"
+        },
+        "api": {
+          "name": "shared_teams"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "KB Site (nwb_KBSite)": {
+          "defaultValue": "https://<tenant>.sharepoint.com/sites/knowledge-hub",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_KBSite"
+          }
+        },
+        "Task Types list (nwb_TaskTypeslist)": {
+          "defaultValue": "Task Types",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskTypeslist"
+          }
+        },
+        "Task Register list (nwb_TaskRegisterlist)": {
+          "defaultValue": "Task Register",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskRegisterlist"
+          }
+        },
+        "Card Drafts library (nwb_CardDrafts)": {
+          "defaultValue": "Card Drafts",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_CardDrafts"
+          }
+        },
+        "Knowledge Library (nwb_KnowledgeLibrary)": {
+          "defaultValue": "Knowledge Library",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_KnowledgeLibrary"
+          }
+        }
+      },
+      "triggers": {
+        "When_a_draft_is_created": {
+          "recurrence": {
+            "interval": 5,
+            "frequency": "Minute"
+          },
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "metadata": {
+            "operationMetadataId": "6aca010f-48e5-4cc2-8c55-c0b975e9ed36"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetOnNewFileItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "table": "@parameters('Card Drafts library (nwb_CardDrafts)')"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Check_is_draft": {
+          "actions": {
+            "Stop_not_a_draft": {
+              "runAfter": {},
+              "metadata": {
+                "description": "Ends the run: not a draft.",
+                "operationMetadataId": "545b28ad-b096-41fd-b115-697e63c60372"
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Cancelled"
+              },
+              "description": "Ends the run: not a draft."
+            }
+          },
+          "runAfter": {},
+          "expression": {
+            "or": [
+              {
+                "contains": [
+                  "@toLower(coalesce(triggerOutputs()?['body/{Path}'], ''))",
+                  "/_ready/"
+                ]
+              },
+              {
+                "contains": [
+                  "@toLower(coalesce(triggerOutputs()?['body/{Path}'], ''))",
+                  "/code/"
+                ]
+              },
+              {
+                "not": {
+                  "endsWith": [
+                    "@toLower(coalesce(triggerOutputs()?['body/{FilenameWithExtension}'], ''))",
+                    ".docx"
+                  ]
+                }
+              }
+            ]
+          },
+          "metadata": {
+            "description": "Ignores the 'Approved' copies in _Ready, the code cards in Code and anything that is not a .docx in the Card Drafts root.",
+            "operationMetadataId": "526becd8-6a2b-42e5-b2e1-07189b2c29b2"
+          },
+          "type": "If",
+          "description": "Ignores the 'Approved' copies in _Ready, the code cards in Code and anything that is not a .docx in the Card Drafts root."
+        },
+        "Wait_for_draft_columns": {
+          "actions": {
+            "Get_draft": {
+              "runAfter": {},
+              "metadata": {
+                "description": "Reads the draft's columns (Submit case card sets them right after saving the file).",
+                "operationMetadataId": "b1559c27-205e-4330-8528-72ce7cee860c"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Card Drafts library (nwb_CardDrafts)'), '''', '''''')}')/items(@{triggerOutputs()?['body/ID']})?$select=Id,Title,TaskId,TaskType,Department,SensitivityLabel,CardStatus,CardStage,ItemKind,CompletedDate,SourceFolderUrl,FileRef,FileLeafRef,ArtefactStatus,Owner/Title,Owner/EMail&$expand=Owner",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "description": "Reads the draft's columns (Submit case card sets them right after saving the file)."
+            },
+            "Pause_if_not_ready": {
+              "actions": {
+                "Wait_30_seconds": {
+                  "runAfter": {},
+                  "metadata": {
+                    "description": "Short pause before the next read.",
+                    "operationMetadataId": "c975a320-f149-4713-8541-53c5933447bb"
+                  },
+                  "type": "Wait",
+                  "inputs": {
+                    "interval": {
+                      "count": 30,
+                      "unit": "Second"
+                    }
+                  },
+                  "description": "Short pause before the next read."
+                }
+              },
+              "runAfter": {
+                "Get_draft": [
+                  "Succeeded"
+                ]
+              },
+              "expression": {
+                "or": [
+                  {
+                    "equals": [
+                      "@empty(body('Get_draft')?['TaskId'])",
+                      true
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@body('Get_draft')?['ArtefactStatus']",
+                      "Pending"
+                    ]
+                  }
+                ]
+              },
+              "metadata": {
+                "description": "If the columns are not set yet or the code cards are still being prepared, waits 30 seconds before reading again.",
+                "operationMetadataId": "37402d2c-9f09-4035-8554-70b4de4cfbe6"
+              },
+              "type": "If",
+              "description": "If the columns are not set yet or the code cards are still being prepared, waits 30 seconds before reading again."
+            }
+          },
+          "runAfter": {
+            "Check_is_draft": [
+              "Succeeded"
+            ]
+          },
+          "expression": "@and(not(empty(body('Get_draft')?['TaskId'])), not(equals(body('Get_draft')?['ArtefactStatus'], 'Pending')))",
+          "limit": {
+            "count": 60,
+            "timeout": "PT40M"
+          },
+          "metadata": {
+            "description": "Race guard: waits until the draft has its TaskId and its code cards are no longer Pending (up to 60 reads, 30 s apart).",
+            "operationMetadataId": "2b84dc42-b1dc-4a61-8415-2fd2ad570b36"
+          },
+          "type": "Until",
+          "description": "Race guard: waits until the draft has its TaskId and its code cards are no longer Pending (up to 60 reads, 30 s apart)."
+        },
+        "Check_draft_ready": {
+          "actions": {
+            "Stop_draft_not_ready": {
+              "runAfter": {},
+              "metadata": {
+                "description": "Ends the run: nothing to approve.",
+                "operationMetadataId": "44b58417-d697-4a7d-aae4-256f979d0fc8"
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Cancelled"
+              },
+              "description": "Ends the run: nothing to approve."
+            }
+          },
+          "runAfter": {
+            "Wait_for_draft_columns": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "expression": {
+            "or": [
+              {
+                "equals": [
+                  "@empty(body('Get_draft')?['TaskId'])",
+                  true
+                ]
+              },
+              {
+                "not": {
+                  "equals": [
+                    "@body('Get_draft')?['ItemKind']",
+                    "Case card"
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "equals": [
+                    "@body('Get_draft')?['CardStatus']",
+                    "Draft"
+                  ]
+                }
+              }
+            ]
+          },
+          "metadata": {
+            "description": "Ends the run if the draft is gone or still incomplete (Submit case card recycles drafts it could not finish), or is not a Case card in Draft status.",
+            "operationMetadataId": "14de000e-75ba-4094-95b3-e8a75ead634e"
+          },
+          "type": "If",
+          "description": "Ends the run if the draft is gone or still incomplete (Submit case card recycles drafts it could not finish), or is not a Case card in Draft status."
+        },
+        "Get_task": {
+          "runAfter": {
+            "Check_draft_ready": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Reads the Task Register row for the draft's TaskId (row id, name, owner, task type).",
+            "operationMetadataId": "fc4e94b7-9919-4805-b216-eb96a2b673c9"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/items?$filter=Title eq '@{replace(body('Get_draft')?['TaskId'], '''', '''''')}'&$select=Id,Title,TaskName,Status,TaskType/Id,Owner/Title,Owner/EMail&$expand=TaskType,Owner&$top=1",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "description": "Reads the Task Register row for the draft's TaskId (row id, name, owner, task type)."
+        },
+        "Get_task_type": {
+          "runAfter": {
+            "Get_task": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Reads the task type's owner: the approver.",
+            "operationMetadataId": "fe790258-db4d-493b-91b2-586916ab4c42"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Types list (nwb_TaskTypeslist)'), '''', '''''')}')/items(@{first(body('Get_task')?['value'])?['TaskType']?['Id']})?$select=Title,TaskTypeOwner/Title,TaskTypeOwner/EMail&$expand=TaskTypeOwner",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "description": "Reads the task type's owner: the approver."
+        },
+        "Find_Card_Drafts_library": {
+          "runAfter": {
+            "Get_task_type": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Folder address of Card Drafts (display name from the environment variable).",
+            "operationMetadataId": "3ed9acfa-e58e-462c-bcaf-2eb127f0f0f1"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Card Drafts library (nwb_CardDrafts)'), '''', '''''')}')/RootFolder?$select=ServerRelativeUrl",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "description": "Folder address of Card Drafts (display name from the environment variable)."
+        },
+        "Find_Knowledge_Library": {
+          "runAfter": {
+            "Find_Card_Drafts_library": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Folder address of the Knowledge Library (display name from the environment variable).",
+            "operationMetadataId": "c41b861e-c99d-417e-8f54-90d3d882fa69"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Knowledge Library (nwb_KnowledgeLibrary)'), '''', '''''')}')/RootFolder?$select=ServerRelativeUrl",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "description": "Folder address of the Knowledge Library (display name from the environment variable)."
+        },
+        "Build_paths": {
+          "runAfter": {
+            "Find_Knowledge_Library": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Paths and names: the _Ready copy, the published card ('<TaskId> – <title>.docx' in Case cards) and its link.",
+            "operationMetadataId": "cdde66ee-9850-40a4-bb8d-0f002440941f"
+          },
+          "type": "Compose",
+          "inputs": {
+            "ready": "@{concat(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], '/_Ready/', body('Get_draft')?['FileLeafRef'])}",
+            "draft": "@{body('Get_draft')?['FileRef']}",
+            "card": "@{concat(body('Find_Knowledge_Library')?['ServerRelativeUrl'], '/Case cards/', if(greater(lastIndexOf(body('Get_draft')?['FileLeafRef'], ' – draft '), 0), substring(body('Get_draft')?['FileLeafRef'], 0, lastIndexOf(body('Get_draft')?['FileLeafRef'], ' – draft ')), replace(body('Get_draft')?['FileLeafRef'], '.docx', '')), '.docx')}",
+            "host": "@{concat('https://', uriHost(parameters('KB Site (nwb_KBSite)')))}"
+          },
+          "description": "Paths and names: the _Ready copy, the published card ('<TaskId> – <title>.docx' in Case cards) and its link."
+        },
+        "Find_code_cards": {
+          "runAfter": {
+            "Build_paths": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Code cards of this task in Card Drafts (drafts in Code, 'Approved' copies in _Ready/Code).",
+            "operationMetadataId": "0271d0aa-df27-499c-a1ce-ef9fb6f4a4d5"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Card Drafts library (nwb_CardDrafts)'), '''', '''''')}')/items?$filter=TaskId eq '@{replace(body('Get_draft')?['TaskId'], '''', '''''')}' and ItemKind eq 'Code card'&$select=Id,Title,FileRef,FileLeafRef,FileDirRef,SourceFolderUrl&$top=50",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "description": "Code cards of this task in Card Drafts (drafts in Code, 'Approved' copies in _Ready/Code)."
+        },
+        "Draft_code_cards": {
+          "runAfter": {
+            "Find_code_cards": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Draft code cards (what the approver opens).",
+            "operationMetadataId": "8a5625fb-488a-4bfe-a8fa-7a9b29b759db"
+          },
+          "type": "Query",
+          "inputs": {
+            "from": "@body('Find_code_cards')?['value']",
+            "where": "@equals(toLower(item()?['FileDirRef']), toLower(concat(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], '/Code')))"
+          },
+          "description": "Draft code cards (what the approver opens)."
+        },
+        "Ready_code_cards": {
+          "runAfter": {
+            "Draft_code_cards": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "'Approved' copies (what gets published).",
+            "operationMetadataId": "d1334044-d5dc-4ea7-8002-2dc6ed1e90b7"
+          },
+          "type": "Query",
+          "inputs": {
+            "from": "@body('Find_code_cards')?['value']",
+            "where": "@equals(toLower(item()?['FileDirRef']), toLower(concat(body('Find_Card_Drafts_library')?['ServerRelativeUrl'], '/_Ready/Code')))"
+          },
+          "description": "'Approved' copies (what gets published)."
+        },
+        "Build_code_card_links": {
+          "runAfter": {
+            "Ready_code_cards": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Markdown links to the draft code cards for the approval details.",
+            "operationMetadataId": "02dc20d9-b453-4e6f-bcd7-b296ce9225d4"
+          },
+          "type": "Select",
+          "inputs": {
+            "from": "@body('Draft_code_cards')",
+            "select": "@concat('- [', item()?['FileLeafRef'], '](', concat(outputs('Build_paths')?['host'], replace(encodeUriComponent(item()?['FileRef']), '%2F', '/')), ')')"
+          },
+          "description": "Markdown links to the draft code cards for the approval details."
+        },
+        "Ask_approver": {
+          "runAfter": {
+            "Build_code_card_links": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "description": "Sends the approval to the task-type owner in Teams/Outlook and waits for the answer.",
+            "operationMetadataId": "1a38e5d8-3dcd-4de5-85cc-829a230dfd56"
+          },
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_approvals",
+              "operationId": "StartAndWaitForAnApproval",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+            },
+            "parameters": {
+              "approvalType": "Basic",
+              "WebhookApprovalCreationInput/title": "@{concat('Case card: ', body('Get_draft')?['TaskId'], ' – ', body('Get_draft')?['Title'])}",
+              "WebhookApprovalCreationInput/assignedTo": "@{concat(body('Get_task_type')?['TaskTypeOwner']?['EMail'], ';')}",
+              "WebhookApprovalCreationInput/details": "@{concat('**Case card for review**', decodeUriComponent('%0A%0A'), '- Task: ', body('Get_draft')?['TaskId'], ' – ', coalesce(first(body('Get_task')?['value'])?['TaskName'], ''), decodeUriComponent('%0A'), '- Task type: ', coalesce(body('Get_draft')?['TaskType'], ''), decodeUriComponent('%0A'), '- Owner: ', coalesce(body('Get_draft')?['Owner']?['Title'], ''), decodeUriComponent('%0A'), '- Sensitivity: ', coalesce(body('Get_draft')?['SensitivityLabel'], ''), decodeUriComponent('%0A%0A'), 'Open the draft with the link below. Approve to publish it (and its code cards) to the Knowledge Library. Reject with a comment to send it back to the owner.', if(empty(body('Build_code_card_links')), if(equals(body('Get_draft')?['ArtefactStatus'], 'None'), '', concat(decodeUriComponent('%0A%0A'), 'Code cards could not be prepared for this task.')), concat(decodeUriComponent('%0A%0A'), '**Code cards (', string(length(body('Build_code_card_links'))), ')**', decodeUriComponent('%0A'), join(body('Build_code_card_links'), decodeUriComponent('%0A')), if(equals(body('Get_draft')?['ArtefactStatus'], 'Ready'), '', concat(decodeUriComponent('%0A'), 'Some code cards could not be prepared.')))))}",
+              "WebhookApprovalCreationInput/itemLink": "@{concat(outputs('Build_paths')?['host'], replace(encodeUriComponent(outputs('Build_paths')?['draft']), '%2F', '/'))}",
+              "WebhookApprovalCreationInput/itemLinkDescription": "@{concat('Draft: ', body('Get_draft')?['FileLeafRef'])}",
+              "WebhookApprovalCreationInput/enableNotifications": true,
+              "WebhookApprovalCreationInput/enableReassignment": false
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "description": "Sends the approval to the task-type owner in Teams/Outlook and waits for the answer."
+        },
+        "Check_outcome": {
+          "actions": {
+            "Publish_card": {
+              "runAfter": {},
+              "metadata": {
+                "description": "Moves the 'Approved' version from Card Drafts/_Ready to Knowledge Library/Case cards.",
+                "operationMetadataId": "ae8185be-3f27-4fb4-9438-c212cfcf92d3"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(outputs('Build_paths')?['ready'], '''', '''''')}')/moveTo(newurl='@{replace(outputs('Build_paths')?['card'], '''', '''''')}',flags=1)",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "description": "Moves the 'Approved' version from Card Drafts/_Ready to Knowledge Library/Case cards."
+            },
+            "Set_card_details": {
+              "runAfter": {
+                "Publish_card": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "description": "Writes the published card's columns: everything from the draft plus Approved, ApprovedBy and ApprovedOn.",
+                "operationMetadataId": "6ffcd63f-0a7d-4f53-9523-56ebddafbdac"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(outputs('Build_paths')?['card'], '''', '''''')}')/ListItemAllFields/ValidateUpdateListItem()",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  },
+                  "parameters/body": "{\"formValues\":[{\"FieldName\":\"Title\",\"FieldValue\":\"@{replace(replace(string(coalesce(concat('Case card: ', body('Get_draft')?['TaskId'], ' · ', body('Get_draft')?['Title']), '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"ItemKind\",\"FieldValue\":\"Case card\"},{\"FieldName\":\"TaskType\",\"FieldValue\":\"@{replace(replace(string(coalesce(body('Get_draft')?['TaskType'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"TaskId\",\"FieldValue\":\"@{replace(replace(string(coalesce(body('Get_draft')?['TaskId'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"Department\",\"FieldValue\":\"@{replace(replace(string(coalesce(body('Get_draft')?['Department'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"SensitivityLabel\",\"FieldValue\":\"@{replace(replace(string(coalesce(body('Get_draft')?['SensitivityLabel'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"CardStatus\",\"FieldValue\":\"Approved\"},{\"FieldName\":\"CardStage\",\"FieldValue\":\"@{replace(replace(string(coalesce(body('Get_draft')?['CardStage'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"Owner\",\"FieldValue\":\"@{concat('[{\\\"Key\\\":\\\"i:0#.f|membership|', body('Get_draft')?['Owner']?['EMail'], '\\\"}]')}\"},{\"FieldName\":\"CompletedDate\",\"FieldValue\":\"@{if(empty(body('Get_draft')?['CompletedDate']), '', formatDateTime(body('Get_draft')?['CompletedDate'], 'M/d/yyyy'))}\"},{\"FieldName\":\"SourceFolderUrl\",\"FieldValue\":\"@{if(empty(body('Get_draft')?['SourceFolderUrl']?['Url']), '', concat(body('Get_draft')?['SourceFolderUrl']?['Url'], ', Task folder'))}\"},{\"FieldName\":\"ApprovedBy\",\"FieldValue\":\"@{concat('[{\\\"Key\\\":\\\"i:0#.f|membership|', coalesce(first(body('Ask_approver')?['responses'])?['responder']?['email'], body('Get_task_type')?['TaskTypeOwner']?['EMail']), '\\\"}]')}\"},{\"FieldName\":\"ApprovedOn\",\"FieldValue\":\"@{formatDateTime(utcNow(), 'M/d/yyyy')}\"}],\"bNewDocumentUpdate\":false}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "description": "Writes the published card's columns: everything from the draft plus Approved, ApprovedBy and ApprovedOn."
+            },
+            "Close_task": {
+              "runAfter": {
+                "Set_card_details": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "description": "Task Register: Status Closed and CardUrl pointing to the published card.",
+                "operationMetadataId": "b5faf840-1880-4f1a-b0c4-5765e2501241"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/items(@{first(body('Get_task')?['value'])?['Id']})/ValidateUpdateListItem()",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  },
+                  "parameters/body": "{\"formValues\":[{\"FieldName\":\"Status\",\"FieldValue\":\"Closed\"},{\"FieldName\":\"CardUrl\",\"FieldValue\":\"@{concat(concat(outputs('Build_paths')?['host'], replace(encodeUriComponent(outputs('Build_paths')?['card']), '%2F', '/')), ', Case card')}\"}],\"bNewDocumentUpdate\":false}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "description": "Task Register: Status Closed and CardUrl pointing to the published card."
+            },
+            "Recycle_draft": {
+              "runAfter": {
+                "Close_task": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "description": "Moves the draft to the recycle bin (the published card replaces it).",
+                "operationMetadataId": "85dc40ee-a515-4ea2-a5e3-1a4c7ce9fde1"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(outputs('Build_paths')?['draft'], '''', '''''')}')/recycle()",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "description": "Moves the draft to the recycle bin (the published card replaces it)."
+            },
+            "Publish_code_cards": {
+              "foreach": "@body('Ready_code_cards')",
+              "actions": {
+                "Move_code_card": {
+                  "runAfter": {},
+                  "metadata": {
+                    "description": "Moves the 'Approved' code card to Knowledge Library/Code.",
+                    "operationMetadataId": "a9ddf45b-e23c-438f-aa4b-a919360a33d5"
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                      "parameters/method": "POST",
+                      "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(items('Publish_code_cards')?['FileRef'], '''', '''''')}')/moveTo(newurl='@{replace(concat(body('Find_Knowledge_Library')?['ServerRelativeUrl'], '/Code/', items('Publish_code_cards')?['FileLeafRef']), '''', '''''')}',flags=1)",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata"
+                      }
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "description": "Moves the 'Approved' code card to Knowledge Library/Code."
+                },
+                "Set_code_card_details": {
+                  "runAfter": {
+                    "Move_code_card": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "description": "Columns of the published code card: Code card, TaskId, type, label, Approved, owner, source file, ApprovedBy/On.",
+                    "operationMetadataId": "4eb96efe-c439-4b43-880d-5d27d901a7ca"
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                      "parameters/method": "POST",
+                      "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(concat(body('Find_Knowledge_Library')?['ServerRelativeUrl'], '/Code/', items('Publish_code_cards')?['FileLeafRef']), '''', '''''')}')/ListItemAllFields/ValidateUpdateListItem()",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata"
+                      },
+                      "parameters/body": "{\"formValues\":[{\"FieldName\":\"Title\",\"FieldValue\":\"@{replace(replace(string(coalesce(items('Publish_code_cards')?['Title'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"ItemKind\",\"FieldValue\":\"Code card\"},{\"FieldName\":\"TaskType\",\"FieldValue\":\"@{replace(replace(string(coalesce(body('Get_draft')?['TaskType'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"TaskId\",\"FieldValue\":\"@{replace(replace(string(coalesce(body('Get_draft')?['TaskId'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"Department\",\"FieldValue\":\"@{replace(replace(string(coalesce(body('Get_draft')?['Department'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"SensitivityLabel\",\"FieldValue\":\"@{replace(replace(string(coalesce(body('Get_draft')?['SensitivityLabel'], '')), '\\', '\\\\'), '\"', '\\\"')}\"},{\"FieldName\":\"CardStatus\",\"FieldValue\":\"Approved\"},{\"FieldName\":\"CardStage\",\"FieldValue\":\"Closure\"},{\"FieldName\":\"Owner\",\"FieldValue\":\"@{concat('[{\\\"Key\\\":\\\"i:0#.f|membership|', body('Get_draft')?['Owner']?['EMail'], '\\\"}]')}\"},{\"FieldName\":\"CompletedDate\",\"FieldValue\":\"@{if(empty(body('Get_draft')?['CompletedDate']), '', formatDateTime(body('Get_draft')?['CompletedDate'], 'M/d/yyyy'))}\"},{\"FieldName\":\"SourceFolderUrl\",\"FieldValue\":\"@{if(empty(items('Publish_code_cards')?['SourceFolderUrl']?['Url']), '', concat(items('Publish_code_cards')?['SourceFolderUrl']?['Url'], ', ', coalesce(items('Publish_code_cards')?['SourceFolderUrl']?['Description'], 'Source file')))}\"},{\"FieldName\":\"ApprovedBy\",\"FieldValue\":\"@{concat('[{\\\"Key\\\":\\\"i:0#.f|membership|', coalesce(first(body('Ask_approver')?['responses'])?['responder']?['email'], body('Get_task_type')?['TaskTypeOwner']?['EMail']), '\\\"}]')}\"},{\"FieldName\":\"ApprovedOn\",\"FieldValue\":\"@{formatDateTime(utcNow(), 'M/d/yyyy')}\"}],\"bNewDocumentUpdate\":false}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "description": "Columns of the published code card: Code card, TaskId, type, label, Approved, owner, source file, ApprovedBy/On."
+                }
+              },
+              "runAfter": {
+                "Recycle_draft": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "description": "Publishes each code card next to the case card (Knowledge Library/Code).",
+                "operationMetadataId": "2ba9e9d5-3c3d-47ac-8dbb-33185238a9c7"
+              },
+              "type": "Foreach",
+              "description": "Publishes each code card next to the case card (Knowledge Library/Code).",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              }
+            },
+            "Recycle_draft_code_cards": {
+              "foreach": "@body('Draft_code_cards')",
+              "actions": {
+                "Recycle_draft_code_card": {
+                  "runAfter": {},
+                  "metadata": {
+                    "description": "Moves a draft code card to the recycle bin.",
+                    "operationMetadataId": "8264d4a2-3050-4bac-83d5-393c0f76c685"
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                      "parameters/method": "POST",
+                      "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(items('Recycle_draft_code_cards')?['FileRef'], '''', '''''')}')/recycle()",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata"
+                      }
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "description": "Moves a draft code card to the recycle bin."
+                }
+              },
+              "runAfter": {
+                "Publish_code_cards": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "description": "The published code cards replace their drafts.",
+                "operationMetadataId": "171212c3-25b1-4ca6-8b32-9325d38a208d"
+              },
+              "type": "Foreach",
+              "description": "The published code cards replace their drafts."
+            },
+            "Tell_owner_approved": {
+              "runAfter": {
+                "Recycle_draft_code_cards": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "description": "Teams message to the task owner: approved, with the card link.",
+                "operationMetadataId": "6c80d051-932b-4e8b-b28e-e27025e925d0"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_teams",
+                  "operationId": "PostMessageToConversation",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+                },
+                "parameters": {
+                  "poster": "Flow bot",
+                  "location": "Chat with Flow bot",
+                  "body/recipient": "@{concat(body('Get_draft')?['Owner']?['EMail'], ';')}",
+                  "body/messageBody": "<p>Your case card <b>@{body('Get_draft')?['TaskId']} – @{body('Get_draft')?['Title']}</b> was approved by @{coalesce(first(body('Ask_approver')?['responses'])?['responder']?['displayName'], body('Get_task_type')?['TaskTypeOwner']?['Title'])} and is now in the Knowledge Library.</p><p><a href=\"@{concat(outputs('Build_paths')?['host'], replace(encodeUriComponent(outputs('Build_paths')?['card']), '%2F', '/'))}\">Open the case card</a></p><p>@{if(empty(body('Ready_code_cards')), '', concat(string(length(body('Ready_code_cards'))), ' code card(s) were published to Knowledge Library/Code. '))}Task @{body('Get_draft')?['TaskId']} is now Closed.</p>"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "description": "Teams message to the task owner: approved, with the card link."
+            },
+            "Find_field_errors": {
+              "runAfter": {
+                "Tell_owner_approved": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "description": "SharePoint reports per-field problems inside a successful reply; this picks them out.",
+                "operationMetadataId": "52becc02-2f44-40f6-9387-13731e7b8fc1"
+              },
+              "type": "Query",
+              "inputs": {
+                "from": "@union(body('Set_card_details')?['value'], body('Close_task')?['value'])",
+                "where": "@equals(item()?['HasException'], true)"
+              },
+              "description": "SharePoint reports per-field problems inside a successful reply; this picks them out."
+            },
+            "Check_field_errors": {
+              "actions": {
+                "Stop_field_errors": {
+                  "runAfter": {},
+                  "metadata": {
+                    "description": "Ends the run as failed.",
+                    "operationMetadataId": "50462f5f-b4f2-497b-94ff-68b546063e14"
+                  },
+                  "type": "Terminate",
+                  "inputs": {
+                    "runStatus": "Failed",
+                    "runError": {
+                      "code": "FieldErrors",
+                      "message": "@{string(body('Find_field_errors'))}"
+                    }
+                  },
+                  "description": "Ends the run as failed."
+                }
+              },
+              "runAfter": {
+                "Find_field_errors": [
+                  "Succeeded"
+                ]
+              },
+              "expression": {
+                "greater": [
+                  "@length(body('Find_field_errors'))",
+                  0
+                ]
+              },
+              "metadata": {
+                "description": "Marks the run as failed if any column could not be written, so it shows up in the run history.",
+                "operationMetadataId": "065fe456-9216-4adf-b6a2-2256254c3a51"
+              },
+              "type": "If",
+              "description": "Marks the run as failed if any column could not be written, so it shows up in the run history."
+            }
+          },
+          "runAfter": {
+            "Ask_approver": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "Mark_draft_rejected": {
+                "runAfter": {},
+                "metadata": {
+                  "description": "Draft: CardStatus Rejected and the approver's comments in ReviewComments.",
+                  "operationMetadataId": "f533b55f-dd83-4c2c-ba31-eef37f2ded27"
+                },
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_sharepointonline",
+                    "operationId": "HttpRequest",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                  },
+                  "parameters": {
+                    "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                    "parameters/method": "POST",
+                    "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Card Drafts library (nwb_CardDrafts)'), '''', '''''')}')/items(@{triggerOutputs()?['body/ID']})/ValidateUpdateListItem()",
+                    "parameters/headers": {
+                      "Accept": "application/json;odata=nometadata",
+                      "Content-Type": "application/json;odata=nometadata"
+                    },
+                    "parameters/body": "{\"formValues\":[{\"FieldName\":\"CardStatus\",\"FieldValue\":\"Rejected\"},{\"FieldName\":\"ReviewComments\",\"FieldValue\":\"@{replace(replace(string(coalesce(coalesce(first(body('Ask_approver')?['responses'])?['comments'], ''), '')), '\\', '\\\\'), '\"', '\\\"')}\"}],\"bNewDocumentUpdate\":false}"
+                  },
+                  "authentication": "@parameters('$authentication')"
+                },
+                "description": "Draft: CardStatus Rejected and the approver's comments in ReviewComments."
+              },
+              "Reopen_task": {
+                "runAfter": {
+                  "Mark_draft_rejected": [
+                    "Succeeded"
+                  ]
+                },
+                "metadata": {
+                  "description": "Task Register: Status back to In progress, so the owner can fix the card and submit again.",
+                  "operationMetadataId": "80261e8a-ac8f-4567-8249-0186a02bbc37"
+                },
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_sharepointonline",
+                    "operationId": "HttpRequest",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                  },
+                  "parameters": {
+                    "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                    "parameters/method": "POST",
+                    "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/items(@{first(body('Get_task')?['value'])?['Id']})/ValidateUpdateListItem()",
+                    "parameters/headers": {
+                      "Accept": "application/json;odata=nometadata",
+                      "Content-Type": "application/json;odata=nometadata"
+                    },
+                    "parameters/body": "{\"formValues\":[{\"FieldName\":\"Status\",\"FieldValue\":\"In progress\"}],\"bNewDocumentUpdate\":false}"
+                  },
+                  "authentication": "@parameters('$authentication')"
+                },
+                "description": "Task Register: Status back to In progress, so the owner can fix the card and submit again."
+              },
+              "Recycle_ready_copy": {
+                "runAfter": {
+                  "Reopen_task": [
+                    "Succeeded"
+                  ]
+                },
+                "metadata": {
+                  "description": "Moves the unused 'Approved' copy in _Ready to the recycle bin.",
+                  "operationMetadataId": "c2bd3ba3-f185-4787-b0d8-785637710828"
+                },
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_sharepointonline",
+                    "operationId": "HttpRequest",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                  },
+                  "parameters": {
+                    "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                    "parameters/method": "POST",
+                    "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(outputs('Build_paths')?['ready'], '''', '''''')}')/recycle()",
+                    "parameters/headers": {
+                      "Accept": "application/json;odata=nometadata",
+                      "Content-Type": "application/json;odata=nometadata"
+                    }
+                  },
+                  "authentication": "@parameters('$authentication')"
+                },
+                "description": "Moves the unused 'Approved' copy in _Ready to the recycle bin."
+              },
+              "Recycle_code_cards": {
+                "foreach": "@body('Find_code_cards')?['value']",
+                "actions": {
+                  "Recycle_code_card": {
+                    "runAfter": {},
+                    "metadata": {
+                      "description": "Moves a code card (draft or 'Approved' copy) to the recycle bin.",
+                      "operationMetadataId": "764b4a97-38d8-4a6a-b0db-e54d18effc83"
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_sharepointonline",
+                        "operationId": "HttpRequest",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                      },
+                      "parameters": {
+                        "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                        "parameters/method": "POST",
+                        "parameters/uri": "_api/web/GetFileByServerRelativePath(decodedurl='@{replace(items('Recycle_code_cards')?['FileRef'], '''', '''''')}')/recycle()",
+                        "parameters/headers": {
+                          "Accept": "application/json;odata=nometadata",
+                          "Content-Type": "application/json;odata=nometadata"
+                        }
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "description": "Moves a code card (draft or 'Approved' copy) to the recycle bin."
+                  }
+                },
+                "runAfter": {
+                  "Recycle_ready_copy": [
+                    "Succeeded"
+                  ]
+                },
+                "metadata": {
+                  "description": "Rejected: the code cards are recycled too; they are made again when the owner submits the fixed card.",
+                  "operationMetadataId": "cfd71085-5b0b-403b-8761-297501de1c71"
+                },
+                "type": "Foreach",
+                "description": "Rejected: the code cards are recycled too; they are made again when the owner submits the fixed card."
+              },
+              "Tell_owner_rejected": {
+                "runAfter": {
+                  "Recycle_code_cards": [
+                    "Succeeded"
+                  ]
+                },
+                "metadata": {
+                  "description": "Teams message to the task owner: rejected, with the approver's comments.",
+                  "operationMetadataId": "e4168145-4a3e-4062-b1b4-28cf0cad8ad9"
+                },
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_teams",
+                    "operationId": "PostMessageToConversation",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+                  },
+                  "parameters": {
+                    "poster": "Flow bot",
+                    "location": "Chat with Flow bot",
+                    "body/recipient": "@{concat(body('Get_draft')?['Owner']?['EMail'], ';')}",
+                    "body/messageBody": "<p>Your case card <b>@{body('Get_draft')?['TaskId']} – @{body('Get_draft')?['Title']}</b> was sent back by @{coalesce(first(body('Ask_approver')?['responses'])?['responder']?['displayName'], body('Get_task_type')?['TaskTypeOwner']?['Title'])}.</p><p><b>Comments:</b> @{coalesce(first(body('Ask_approver')?['responses'])?['comments'], '')}</p><p>Task @{body('Get_draft')?['TaskId']} is In progress again. Ask the Knowledge Assistant to close the task when the card is fixed.</p><p><a href=\"@{concat(outputs('Build_paths')?['host'], replace(encodeUriComponent(outputs('Build_paths')?['draft']), '%2F', '/'))}\">Rejected draft</a></p>"
+                  },
+                  "authentication": "@parameters('$authentication')"
+                },
+                "description": "Teams message to the task owner: rejected, with the approver's comments."
+              }
+            }
+          },
+          "expression": {
+            "equals": [
+              "@body('Ask_approver')?['outcome']",
+              "Approve"
+            ]
+          },
+          "metadata": {
+            "description": "Approved → publish the card and close the task; Rejected → send it back to the owner.",
+            "operationMetadataId": "a517810c-dca0-46ef-bc21-16af78b5a1dc"
+          },
+          "type": "If",
+          "description": "Approved → publish the card and close the task; Rejected → send it back to the owner."
+        }
+      }
+    },
+    "templateName": ""
+  },
+  "schemaVersion": "1.0.0.0"
+}

@@ -1,0 +1,189 @@
+{
+  "header": {
+    "task_id": "T-2024-03",
+    "task_type": "credit_risk_model_update",
+    "title": "Baltic consumer behaviour scorecard v1",
+    "model_id": "MI-907",
+    "countries": [
+      "LV",
+      "LT",
+      "EE"
+    ],
+    "period": "2024-03..2024-09",
+    "owner": "Anna",
+    "sensitivity_label": "Confidential",
+    "allowed_groups": [
+      "grp-credit-risk-baltic"
+    ],
+    "source_pointers": [
+      "T-2024-03/Beh_Baltic_Performance_Monitoring_Report.docx",
+      "T-2024-03/DEVELOPMENT/Data/CUSTOMER_DEFAULT.csv",
+      "T-2024-03/DEVELOPMENT/Data/TX_FEATURES.csv",
+      "T-2024-03/DEVELOPMENT/Python/2_FEATURE_ENGINEERING.ipynb",
+      "T-2024-03/DEVELOPMENT/Python/3_MODELING.ipynb",
+      "T-2024-03/DEVELOPMENT/SQL/DEFAULT_DEFINITION.sql",
+      "T-2024-03/Scorecard_Approach_Overview.pptx",
+      "T-2024-03/VALIDATION/Validation_Report_MI-907.pdf"
+    ],
+    "review": {
+      "status": "approved",
+      "reviewer": "Anna",
+      "timestamp": "2026-11-02T15:25:00Z"
+    }
+  },
+  "body": {
+    "context": "Q4 2023 monitoring showed that the three country behaviour scorecards had lost discriminatory power since 2021. The LV model (MI-901) and the LT model (MI-902) were rated Red, and the EE model (MI-903) was rated Amber. LV and LT breached the 10% Gini drop trigger. The three models also used different feature definitions, which made cross-country portfolio reporting hard. The goal was to replace them with one Baltic behaviour scorecard (MI-907) with a country indicator, using the shared default definition. It was the first Baltic-wide behaviour scorecard.",
+    "data": "The default flag is the shared bank-wide definition: 90+ days past due on a material amount within 12 months after the snapshot. Material means an overdue amount above EUR 50 and above 1% of the exposure. Data history starts with the core system migration in 2021-07, and the 12-month performance window makes 2023-01 the last usable snapshot. Development used snapshots 2021-07 to 2022-10 (16 months, 412,600 account-months). The out-of-time (OOT) sample used 2022-11 to 2023-01 (3 months, 79,300 account-months). The standard asks for 6 OOT months, so this deviated from it. The team chose a longer development window instead. 37 accounts with a negative balance, caused by a reversed fee after the migration, were excluded.",
+    "method": "The model is a logistic regression scorecard on WoE-transformed features, following CRS-MU-01 §7. The retrospective says it was kept for explainability. Features were binned with optimal binning, and all nine candidate features were kept. These were utilisation, arrears, payment ratio, salary inflow, transactions, months on book, cash withdrawals, limit changes and a country indicator. The team chose one model with a country indicator instead of three models, and used a 12-month performance window. Scores are scaled to 600 points at odds 50:1, with 20 points to double the odds. Feature stability per country was not checked before final selection. The notebook flagged this as still to do.",
+    "results": "Development Gini was 0.64, KS 0.47 and default rate 2.8%. On the OOT sample Gini was 0.61, KS 0.45 and default rate 3.0%. Score PSI between development and OOT was 0.06 (green), and the relative Gini drop was 4.7%. Validation compared the Gini against a threshold of >= 0.45. After the AVG_UTIL_6M re-binning described under validation, the OOT Gini was 0.60.",
+    "validation": "Validation report MV-2024-031 (validator E. Liepa) approved the model for production with two Medium findings. VF-1 (Stability): the AVG_UTIL_6M feature PSI was 0.31, above the 0.25 limit in CRS-MU-01 §8. The shift was concentrated in LT, where a credit limit increase campaign in November 2022 lowered utilisation. The feature had been selected without a per-country stability check. It was resolved on 2024-09-04 by re-binning from 6 to 3 coarser bins, which brought the PSI to 0.09. Feature PSI per country was added to quarterly monitoring. VF-2 (Sample design): the OOT window of 3 months is below the 6 months required by CRS-MU-01 §6.2, and VF-1 was found only by chance. It was accepted as a temporary deviation because data history starts in 2021-07. The condition is that the owner re-checks stability on 6 months of monitoring data, due 2025-03.",
+    "implementation": "Not documented in the sources for testing and parallel run. The only monitoring measures recorded are the per-country feature PSI added to quarterly monitoring and the stability re-check on 6 months of monitoring data due 2025-03.",
+    "lessons_learned": [
+      "Plan an OOT window of at least 6 months from day one, even if the development sample gets smaller.",
+      "Agree the 6-month OOT with Model Validation at kickoff, so a deviation is not needed later.",
+      "Check feature stability per country before the final feature selection. The AVG_UTIL_6M problem in LT was only found in validation.",
+      "A short OOT window can hide instability. VF-1 was found only by chance, so campaign and seasonal effects need enough months to show.",
+      "Reuse DEFAULT_DEFINITION.sql and the feature library in 2_FEATURE_ENGINEERING.ipynb instead of rebuilding them."
+    ],
+    "artefact_index": [
+      {
+        "artefact_id": "T-2024-03/A01",
+        "task_id": "T-2024-03",
+        "path": "Beh_Baltic_Performance_Monitoring_Report.docx",
+        "file_type": "docx",
+        "role": "report",
+        "sensitivity_label": "Internal",
+        "size_bytes": 37425,
+        "extracted_chars": 1020,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2024-03/A02",
+        "task_id": "T-2024-03",
+        "path": "DEVELOPMENT/Data/CUSTOMER_DEFAULT.csv",
+        "file_type": "csv",
+        "role": "data",
+        "sensitivity_label": "Strictly Confidential",
+        "size_bytes": 360,
+        "extracted_chars": 0,
+        "pii_redactions": 0,
+        "included": false,
+        "reason_if_excluded": "Strictly Confidential: metadata only"
+      },
+      {
+        "artefact_id": "T-2024-03/A03",
+        "task_id": "T-2024-03",
+        "path": "DEVELOPMENT/Data/TX_FEATURES.csv",
+        "file_type": "csv",
+        "role": "data",
+        "sensitivity_label": "Confidential",
+        "size_bytes": 744,
+        "extracted_chars": 248,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2024-03/A04",
+        "task_id": "T-2024-03",
+        "path": "DEVELOPMENT/Python/2_FEATURE_ENGINEERING.ipynb",
+        "file_type": "ipynb",
+        "role": "notebook",
+        "sensitivity_label": "Internal",
+        "size_bytes": 3630,
+        "extracted_chars": 2265,
+        "pii_redactions": 1,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2024-03/A05",
+        "task_id": "T-2024-03",
+        "path": "DEVELOPMENT/Python/3_MODELING.ipynb",
+        "file_type": "ipynb",
+        "role": "notebook",
+        "sensitivity_label": "Internal",
+        "size_bytes": 2169,
+        "extracted_chars": 1200,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2024-03/A06",
+        "task_id": "T-2024-03",
+        "path": "DEVELOPMENT/SQL/DEFAULT_DEFINITION.sql",
+        "file_type": "sql",
+        "role": "sql",
+        "sensitivity_label": "Internal",
+        "size_bytes": 1326,
+        "extracted_chars": 1326,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2024-03/A07",
+        "task_id": "T-2024-03",
+        "path": "Scorecard_Approach_Overview.pptx",
+        "file_type": "pptx",
+        "role": "documentation",
+        "sensitivity_label": "Public",
+        "size_bytes": 32351,
+        "extracted_chars": 1070,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      },
+      {
+        "artefact_id": "T-2024-03/A08",
+        "task_id": "T-2024-03",
+        "path": "VALIDATION/Validation_Report_MI-907.pdf",
+        "file_type": "pdf",
+        "role": "validation",
+        "sensitivity_label": "Confidential",
+        "size_bytes": 27522,
+        "extracted_chars": 1622,
+        "pii_redactions": 0,
+        "included": true,
+        "reason_if_excluded": null
+      }
+    ]
+  },
+  "source_citations": {
+    "context": [
+      "T-2024-03/A01",
+      "T-2024-03/retrospective"
+    ],
+    "data": [
+      "T-2024-03/A04",
+      "T-2024-03/A05",
+      "T-2024-03/A06",
+      "T-2024-03/A08",
+      "T-2024-03/retrospective"
+    ],
+    "method": [
+      "T-2024-03/A04",
+      "T-2024-03/A05",
+      "T-2024-03/retrospective"
+    ],
+    "results": [
+      "T-2024-03/A05",
+      "T-2024-03/A08"
+    ],
+    "validation": [
+      "T-2024-03/A08",
+      "T-2024-03/retrospective"
+    ],
+    "implementation": [
+      "T-2024-03/A08"
+    ],
+    "lessons_learned": [
+      "T-2024-03/retrospective",
+      "T-2024-03/A08",
+      "T-2024-03/A04"
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+kind: McpTool
+authMode: Maker
+connectionReference: nwb_knowledgeassistant_GWtkOG.cr.shared_nwb-5fgithub-.039f9cdb281a426ebc1015871c84df3c
+connectorId: /providers/Microsoft.PowerApps/apis/shared_nwb-5fgithub-20categorization-5f8af4b419746575fd
+operationId: InvokeServer
+allowedTools:
+  - get_commit
+  - list_commits
+  - search_commits
+  - list_pull_requests
+  - pull_request_read
+  - search_pull_requests

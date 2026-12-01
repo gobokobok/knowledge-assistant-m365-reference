@@ -1,0 +1,42 @@
+kind: WorkflowTool
+workflowId: 7b2c8ce0-1377-aaa7-6cad-5cc109570f30
+toolInputs:
+  - name: text
+    displayName: TaskType
+    description: "Task type key. Allowed values: credit_risk_model_update, weekly_management_report, transaction_categorization_change. Map the user’s words to one of these; ask if unclear."
+
+  - name: text_1
+    displayName: TaskName
+    description: Short task name, e.g. Baltic behaviour scorecard v2. Ask the user.
+
+  - name: text_2
+    displayName: OwnerEmail
+    description: Email of the task owner
+    value:
+      kind: ContextVariableReference
+      name: Starttask.text_2
+
+  - name: text_3
+    displayName: Deadline
+    description: Deadline in yyyy-MM-dd format. Ask the user and convert, e.g. “end of March 2027” → 2027-03-31.
+
+toolOutputs:
+  - name: taskid
+    displayName: TaskId
+
+  - name: folderurl
+    displayName: FolderUrl
+
+  - name: playbookurl
+    displayName: PlaybookUrl
+
+  - name: tasktypeownername
+    displayName: TaskTypeOwnerName
+
+  - name: message
+    displayName: Message
+
+connectionProperties:
+  $kind: ConnectionProperties
+  diagnostics:
+  mode: Invoker

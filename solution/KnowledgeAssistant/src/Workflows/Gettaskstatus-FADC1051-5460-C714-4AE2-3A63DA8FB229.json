@@ -1,0 +1,1058 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "api": {
+          "name": "shared_sharepointonline"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "nwb_sharedsharepointonline_45c8c"
+        },
+        "runtimeSource": "invoker"
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "KB Site (nwb_KBSite)": {
+          "defaultValue": "https://<tenant>.sharepoint.com/sites/knowledge-hub",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_KBSite"
+          }
+        },
+        "Task Types list (nwb_TaskTypeslist)": {
+          "defaultValue": "Task Types",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskTypeslist"
+          }
+        },
+        "Task Register list (nwb_TaskRegisterlist)": {
+          "defaultValue": "Task Register",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskRegisterlist"
+          }
+        },
+        "Templates library (nwb_Templateslibrary)": {
+          "defaultValue": "Templates",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_Templateslibrary"
+          }
+        },
+        "Task Workspaces library (nwb_TaskWorkspaceslibrary)": {
+          "defaultValue": "Task Workspaces",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskWorkspaceslibrary"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "TaskId",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "TaskId (T-yyyy-nn) for one task; leave empty for a list."
+                },
+                "text_1": {
+                  "title": "Filter",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "For a list: open (default), overdue, all, or a task type key such as credit_risk_model_update."
+                },
+                "text_2": {
+                  "title": "CallerEmail",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "Not used any more: the flow reads the signed-in user from SharePoint (Get_signed_in_user)."
+                }
+              },
+              "required": [
+                "text_2"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Get_signed_in_user": {
+          "type": "OpenApiConnection",
+          "description": "Who is asking: the signed-in user from SharePoint (this flow uses the caller's own connection). Used instead of the email the agent passes in.",
+          "runAfter": {},
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/currentuser?$select=Email,Title,LoginName",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Who is asking: the signed-in user from SharePoint (this flow uses the caller's own connection). Used instead of the email the agent passes in."
+          }
+        },
+        "Check_caller_known": {
+          "type": "If",
+          "runAfter": {
+            "Get_signed_in_user": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "equals": [
+              "@toLower(trim(coalesce(body('Get_signed_in_user')?['Email'], '')))",
+              ""
+            ]
+          },
+          "actions": {
+            "Reply_no_caller": {
+              "type": "Response",
+              "kind": "Skills",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 200,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taskid": {
+                      "title": "TaskId",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "taskname": {
+                      "title": "TaskName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktype": {
+                      "title": "TaskType",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "owner": {
+                      "title": "Owner",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "status": {
+                      "title": "Status",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "startdate": {
+                      "title": "StartDate",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "deadline": {
+                      "title": "Deadline",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "daysleft": {
+                      "title": "DaysLeft",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "folderurl": {
+                      "title": "FolderUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "progress": {
+                      "title": "Progress",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "playbookurl": {
+                      "title": "PlaybookUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktypeownername": {
+                      "title": "TaskTypeOwnerName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasks": {
+                      "title": "Tasks",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                },
+                "body": {
+                  "taskid": "",
+                  "taskname": "",
+                  "tasktype": "",
+                  "owner": "",
+                  "status": "",
+                  "startdate": "",
+                  "deadline": "",
+                  "daysleft": "",
+                  "folderurl": "",
+                  "progress": "",
+                  "playbookurl": "",
+                  "tasktypeownername": "",
+                  "tasks": "",
+                  "message": "I could not identify you, so I can't show any tasks."
+                }
+              },
+              "description": "Tells the agent the caller is unknown; nothing was read.",
+              "metadata": {
+                "description": "Tells the agent the caller is unknown; nothing was read."
+              }
+            },
+            "Stop_no_caller": {
+              "type": "Terminate",
+              "runAfter": {
+                "Reply_no_caller": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "description": "Ends the run after the reply.",
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "description": "Stops if the caller's email is missing (it comes from the agent's sign-in, never from the user's text).",
+          "metadata": {
+            "description": "Stops if the caller's email is missing (it comes from the agent's sign-in, never from the user's text)."
+          }
+        },
+        "Get_my_task_types": {
+          "type": "OpenApiConnection",
+          "description": "Task types the caller owns (as task-type owner they may see every task of these types).",
+          "runAfter": {
+            "Check_caller_known": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Types list (nwb_TaskTypeslist)'), '''', '''''')}')/items?$filter=TaskTypeOwner/EMail eq '@{replace(toLower(trim(coalesce(body('Get_signed_in_user')?['Email'], ''))), '''', '''''')}'&$select=Id,Title,TaskTypeOwner/EMail&$expand=TaskTypeOwner&$top=50",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Task types the caller owns (as task-type owner they may see every task of these types)."
+          }
+        },
+        "List_my_type_ids": {
+          "type": "Select",
+          "runAfter": {
+            "Get_my_task_types": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "from": "@body('Get_my_task_types')?['value']",
+            "select": "@item()?['Id']"
+          },
+          "description": "Ids of the caller's task types.",
+          "metadata": {
+            "description": "Ids of the caller's task types."
+          }
+        },
+        "List_my_type_names": {
+          "type": "Select",
+          "runAfter": {
+            "List_my_type_ids": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "from": "@body('Get_my_task_types')?['value']",
+            "select": "@item()?['Title']"
+          },
+          "description": "Keys of the caller's task types, for the reply.",
+          "metadata": {
+            "description": "Keys of the caller's task types, for the reply."
+          }
+        },
+        "Check_one_task": {
+          "type": "If",
+          "runAfter": {
+            "List_my_type_names": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "not": {
+              "equals": [
+                "@trim(coalesce(triggerBody()?['text'], ''))",
+                ""
+              ]
+            }
+          },
+          "actions": {
+            "Get_task": {
+              "type": "OpenApiConnection",
+              "description": "Reads the Task Register row for the TaskId.",
+              "runAfter": {},
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/items?$filter=Title eq '@{replace(trim(coalesce(triggerBody()?['text'], '')), '''', '''''')}'&$select=Id,Title,TaskName,Status,StartDate,Deadline,FolderUrl,Owner/Title,Owner/EMail,TaskType/Id,TaskType/Title&$expand=Owner,TaskType&$top=1",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "metadata": {
+                "description": "Reads the Task Register row for the TaskId."
+              }
+            },
+            "Check_task_found": {
+              "type": "If",
+              "runAfter": {
+                "Get_task": [
+                  "Succeeded"
+                ]
+              },
+              "expression": {
+                "equals": [
+                  "@empty(body('Get_task')?['value'])",
+                  true
+                ]
+              },
+              "actions": {
+                "Reply_not_found": {
+                  "type": "Response",
+                  "kind": "Skills",
+                  "runAfter": {},
+                  "inputs": {
+                    "statusCode": 200,
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "taskid": {
+                          "title": "TaskId",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "taskname": {
+                          "title": "TaskName",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "tasktype": {
+                          "title": "TaskType",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "owner": {
+                          "title": "Owner",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "status": {
+                          "title": "Status",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "startdate": {
+                          "title": "StartDate",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "deadline": {
+                          "title": "Deadline",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "daysleft": {
+                          "title": "DaysLeft",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "folderurl": {
+                          "title": "FolderUrl",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "progress": {
+                          "title": "Progress",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "playbookurl": {
+                          "title": "PlaybookUrl",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "tasktypeownername": {
+                          "title": "TaskTypeOwnerName",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "tasks": {
+                          "title": "Tasks",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "message": {
+                          "title": "Message",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        }
+                      }
+                    },
+                    "body": {
+                      "taskid": "@trim(coalesce(triggerBody()?['text'], ''))",
+                      "taskname": "",
+                      "tasktype": "",
+                      "owner": "",
+                      "status": "",
+                      "startdate": "",
+                      "deadline": "",
+                      "daysleft": "",
+                      "folderurl": "",
+                      "progress": "",
+                      "playbookurl": "",
+                      "tasktypeownername": "",
+                      "tasks": "",
+                      "message": "@concat('Task ', trim(coalesce(triggerBody()?['text'], '')), ' is not in the Task Register.')"
+                    }
+                  },
+                  "description": "Tells the agent the TaskId does not exist.",
+                  "metadata": {
+                    "description": "Tells the agent the TaskId does not exist."
+                  }
+                },
+                "Stop_not_found": {
+                  "type": "Terminate",
+                  "runAfter": {
+                    "Reply_not_found": [
+                      "Succeeded"
+                    ]
+                  },
+                  "inputs": {
+                    "runStatus": "Succeeded"
+                  },
+                  "description": "Ends the run after the reply.",
+                  "metadata": {
+                    "description": "Ends the run after the reply."
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "description": "Stops if the TaskId is not in the Task Register.",
+              "metadata": {
+                "description": "Stops if the TaskId is not in the Task Register."
+              }
+            },
+            "Check_allowed": {
+              "type": "If",
+              "runAfter": {
+                "Check_task_found": [
+                  "Succeeded"
+                ]
+              },
+              "expression": {
+                "and": [
+                  {
+                    "not": {
+                      "equals": [
+                        "@toLower(coalesce(first(body('Get_task')?['value'])?['Owner']?['EMail'], ''))",
+                        "@toLower(trim(coalesce(body('Get_signed_in_user')?['Email'], '')))"
+                      ]
+                    }
+                  },
+                  {
+                    "not": {
+                      "contains": [
+                        "@body('List_my_type_ids')",
+                        "@first(body('Get_task')?['value'])?['TaskType']?['Id']"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "actions": {
+                "Reply_not_allowed": {
+                  "type": "Response",
+                  "kind": "Skills",
+                  "runAfter": {},
+                  "inputs": {
+                    "statusCode": 200,
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "taskid": {
+                          "title": "TaskId",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "taskname": {
+                          "title": "TaskName",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "tasktype": {
+                          "title": "TaskType",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "owner": {
+                          "title": "Owner",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "status": {
+                          "title": "Status",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "startdate": {
+                          "title": "StartDate",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "deadline": {
+                          "title": "Deadline",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "daysleft": {
+                          "title": "DaysLeft",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "folderurl": {
+                          "title": "FolderUrl",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "progress": {
+                          "title": "Progress",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "playbookurl": {
+                          "title": "PlaybookUrl",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "tasktypeownername": {
+                          "title": "TaskTypeOwnerName",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "tasks": {
+                          "title": "Tasks",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        },
+                        "message": {
+                          "title": "Message",
+                          "type": "string",
+                          "x-ms-dynamically-added": true
+                        }
+                      }
+                    },
+                    "body": {
+                      "taskid": "@trim(coalesce(triggerBody()?['text'], ''))",
+                      "taskname": "",
+                      "tasktype": "",
+                      "owner": "",
+                      "status": "",
+                      "startdate": "",
+                      "deadline": "",
+                      "daysleft": "",
+                      "folderurl": "",
+                      "progress": "",
+                      "playbookurl": "",
+                      "tasktypeownername": "",
+                      "tasks": "",
+                      "message": "You can only see your own tasks and tasks of types you own."
+                    }
+                  },
+                  "description": "Refuses without revealing anything about the task.",
+                  "metadata": {
+                    "description": "Refuses without revealing anything about the task."
+                  }
+                },
+                "Stop_not_allowed": {
+                  "type": "Terminate",
+                  "runAfter": {
+                    "Reply_not_allowed": [
+                      "Succeeded"
+                    ]
+                  },
+                  "inputs": {
+                    "runStatus": "Succeeded"
+                  },
+                  "description": "Ends the run after the reply.",
+                  "metadata": {
+                    "description": "Ends the run after the reply."
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "description": "Only the task owner or the owner of its task type may see the task.",
+              "metadata": {
+                "description": "Only the task owner or the owner of its task type may see the task."
+              }
+            },
+            "Get_task_type": {
+              "type": "OpenApiConnection",
+              "description": "Reads the task type: display name, current playbook link and task-type owner.",
+              "runAfter": {
+                "Check_allowed": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Types list (nwb_TaskTypeslist)'), '''', '''''')}')/items(@{first(body('Get_task')?['value'])?['TaskType']?['Id']})?$select=Title,TaskTypeDisplayName,CurrentPlaybookUrl,TaskTypeOwner/Title&$expand=TaskTypeOwner",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "metadata": {
+                "description": "Reads the task type: display name, current playbook link and task-type owner."
+              }
+            },
+            "Build_folder_path": {
+              "type": "Compose",
+              "inputs": "@decodeUriComponent(uriPath(coalesce(first(body('Get_task')?['value'])?['FolderUrl']?['Url'], 'https://x/no-task-folder')))",
+              "runAfter": {
+                "Get_task_type": [
+                  "Succeeded"
+                ]
+              },
+              "description": "Server-relative path of the task folder (empty for tasks without a folder).",
+              "metadata": {
+                "description": "Server-relative path of the task folder (empty for tasks without a folder)."
+              }
+            },
+            "List_task_folders": {
+              "type": "OpenApiConnection",
+              "description": "Lists the task folder's subfolders and their files.",
+              "runAfter": {
+                "Build_folder_path": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/GetFolderByServerRelativePath(decodedurl='@{replace(outputs('Build_folder_path'), '''', '''''')}')?$expand=Folders,Folders/Files&$select=Folders/Name,Folders/Files/Name",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "metadata": {
+                "description": "Lists the task folder's subfolders and their files."
+              }
+            },
+            "Count_work_per_folder": {
+              "type": "Select",
+              "runAfter": {
+                "List_task_folders": [
+                  "Succeeded",
+                  "Failed"
+                ]
+              },
+              "inputs": {
+                "from": "@coalesce(body('List_task_folders')?['Folders'], json('[]'))",
+                "select": "@concat(item()?['Name'], ': ', string(sub(length(coalesce(item()?['Files'], json('[]'))), if(contains(string(coalesce(item()?['Files'], json('[]'))), '\"README.md\"'), 1, 0))), ' file(s) besides README')"
+              },
+              "description": "Progress sign: files per folder, not counting the README (works also if the task has no folder).",
+              "metadata": {
+                "description": "Progress sign: files per folder, not counting the README (works also if the task has no folder)."
+              }
+            },
+            "Reply_task": {
+              "type": "Response",
+              "kind": "Skills",
+              "runAfter": {
+                "Count_work_per_folder": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "statusCode": 200,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taskid": {
+                      "title": "TaskId",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "taskname": {
+                      "title": "TaskName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktype": {
+                      "title": "TaskType",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "owner": {
+                      "title": "Owner",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "status": {
+                      "title": "Status",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "startdate": {
+                      "title": "StartDate",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "deadline": {
+                      "title": "Deadline",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "daysleft": {
+                      "title": "DaysLeft",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "folderurl": {
+                      "title": "FolderUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "progress": {
+                      "title": "Progress",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "playbookurl": {
+                      "title": "PlaybookUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktypeownername": {
+                      "title": "TaskTypeOwnerName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasks": {
+                      "title": "Tasks",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                },
+                "body": {
+                  "taskid": "@{first(body('Get_task')?['value'])?['Title']}",
+                  "taskname": "@{first(body('Get_task')?['value'])?['TaskName']}",
+                  "tasktype": "@{coalesce(body('Get_task_type')?['TaskTypeDisplayName'], first(body('Get_task')?['value'])?['TaskType']?['Title'])}",
+                  "owner": "@{first(body('Get_task')?['value'])?['Owner']?['Title']}",
+                  "status": "@{first(body('Get_task')?['value'])?['Status']}",
+                  "startdate": "@{if(empty(first(body('Get_task')?['value'])?['StartDate']), '', formatDateTime(first(body('Get_task')?['value'])?['StartDate'], 'yyyy-MM-dd'))}",
+                  "deadline": "@{if(empty(first(body('Get_task')?['value'])?['Deadline']), '', formatDateTime(first(body('Get_task')?['value'])?['Deadline'], 'yyyy-MM-dd'))}",
+                  "daysleft": "@{if(equals(first(body('Get_task')?['value'])?['Status'], 'Closed'), 'closed', if(empty(first(body('Get_task')?['value'])?['Deadline']), 'no deadline', if(greater(div(sub(ticks(startOfDay(coalesce(first(body('Get_task')?['value'])?['Deadline'], utcNow()))), ticks(startOfDay(utcNow()))), 864000000000), 0), concat(string(div(sub(ticks(startOfDay(coalesce(first(body('Get_task')?['value'])?['Deadline'], utcNow()))), ticks(startOfDay(utcNow()))), 864000000000)), ' days left'), if(less(div(sub(ticks(startOfDay(coalesce(first(body('Get_task')?['value'])?['Deadline'], utcNow()))), ticks(startOfDay(utcNow()))), 864000000000), 0), concat(string(mul(div(sub(ticks(startOfDay(coalesce(first(body('Get_task')?['value'])?['Deadline'], utcNow()))), ticks(startOfDay(utcNow()))), 864000000000), -1)), ' days overdue'), 'due today'))))}",
+                  "folderurl": "@{coalesce(first(body('Get_task')?['value'])?['FolderUrl']?['Url'], '')}",
+                  "progress": "@{if(empty(body('Count_work_per_folder')), 'No task folder.', join(body('Count_work_per_folder'), decodeUriComponent('%0A')))}",
+                  "playbookurl": "@{coalesce(body('Get_task_type')?['CurrentPlaybookUrl']?['Url'], '')}",
+                  "tasktypeownername": "@{coalesce(body('Get_task_type')?['TaskTypeOwner']?['Title'], '')}",
+                  "tasks": "",
+                  "message": "@{concat('Task ', first(body('Get_task')?['value'])?['Title'], ' (', first(body('Get_task')?['value'])?['TaskName'], ') is ', first(body('Get_task')?['value'])?['Status'], '.')}"
+                }
+              },
+              "description": "Returns the task's status, dates, days left, folder progress and playbook to the agent.",
+              "metadata": {
+                "description": "Returns the task's status, dates, days left, folder progress and playbook to the agent."
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Build_type_filter": {
+                "type": "Select",
+                "runAfter": {},
+                "inputs": {
+                  "from": "@body('List_my_type_ids')",
+                  "select": "@concat('TaskType/Id eq ', string(item()))"
+                },
+                "description": "OData pieces for the caller's task types.",
+                "metadata": {
+                  "description": "OData pieces for the caller's task types."
+                }
+              },
+              "Build_task_filter": {
+                "type": "Compose",
+                "inputs": "@concat(concat('(Owner/EMail eq ''', replace(toLower(trim(coalesce(body('Get_signed_in_user')?['Email'], ''))), '''', ''''''), '''', if(empty(body('Build_type_filter')), '', concat(' or ', join(body('Build_type_filter'), ' or '))), ')'), if(equals(toLower(trim(coalesce(triggerBody()?['text_1'], ''))), 'all'), '', if(equals(toLower(trim(coalesce(triggerBody()?['text_1'], ''))), 'overdue'), concat(' and Status ne ''Closed'' and Deadline lt datetime''', formatDateTime(utcNow(), 'yyyy-MM-ddTHH:mm:ssZ'), ''''), if(or(equals(toLower(trim(coalesce(triggerBody()?['text_1'], ''))), ''), equals(toLower(trim(coalesce(triggerBody()?['text_1'], ''))), 'open')), ' and Status ne ''Closed''', concat(' and Status ne ''Closed'' and TaskType/Title eq ''', replace(toLower(trim(coalesce(triggerBody()?['text_1'], ''))), '''', ''''''), '''')))))",
+                "runAfter": {
+                  "Build_type_filter": [
+                    "Succeeded"
+                  ]
+                },
+                "description": "Who: the caller's own tasks or tasks of the caller's types. What: open (default), overdue, all, or one task type key.",
+                "metadata": {
+                  "description": "Who: the caller's own tasks or tasks of the caller's types. What: open (default), overdue, all, or one task type key."
+                }
+              },
+              "Get_tasks": {
+                "type": "OpenApiConnection",
+                "description": "Reads the matching Task Register rows, earliest deadline first.",
+                "runAfter": {
+                  "Build_task_filter": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_sharepointonline",
+                    "operationId": "HttpRequest",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                  },
+                  "parameters": {
+                    "dataset": "@parameters('KB Site (nwb_KBSite)')",
+                    "parameters/method": "GET",
+                    "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/items?$filter=@{outputs('Build_task_filter')}&$select=Id,Title,TaskName,Status,StartDate,Deadline,FolderUrl,Owner/Title,Owner/EMail,TaskType/Id,TaskType/Title&$expand=Owner,TaskType&$orderby=Deadline&$top=100",
+                    "parameters/headers": {
+                      "Accept": "application/json;odata=nometadata",
+                      "Content-Type": "application/json;odata=nometadata"
+                    }
+                  },
+                  "authentication": "@parameters('$authentication')"
+                },
+                "metadata": {
+                  "description": "Reads the matching Task Register rows, earliest deadline first."
+                }
+              },
+              "List_task_lines": {
+                "type": "Select",
+                "runAfter": {
+                  "Get_tasks": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": {
+                  "from": "@body('Get_tasks')?['value']",
+                  "select": "@concat(item()?['Title'], ' | ', item()?['TaskName'], ' | ', item()?['TaskType']?['Title'], ' | ', item()?['Owner']?['Title'], ' | ', item()?['Status'], ' | deadline ', if(empty(item()?['Deadline']), '', formatDateTime(item()?['Deadline'], 'yyyy-MM-dd')), ' | ', if(equals(item()?['Status'], 'Closed'), 'closed', if(empty(item()?['Deadline']), 'no deadline', if(greater(div(sub(ticks(startOfDay(coalesce(item()?['Deadline'], utcNow()))), ticks(startOfDay(utcNow()))), 864000000000), 0), concat(string(div(sub(ticks(startOfDay(coalesce(item()?['Deadline'], utcNow()))), ticks(startOfDay(utcNow()))), 864000000000)), ' days left'), if(less(div(sub(ticks(startOfDay(coalesce(item()?['Deadline'], utcNow()))), ticks(startOfDay(utcNow()))), 864000000000), 0), concat(string(mul(div(sub(ticks(startOfDay(coalesce(item()?['Deadline'], utcNow()))), ticks(startOfDay(utcNow()))), 864000000000), -1)), ' days overdue'), 'due today')))))"
+                },
+                "description": "One line per task: TaskId | name | type | owner | status | deadline | days left.",
+                "metadata": {
+                  "description": "One line per task: TaskId | name | type | owner | status | deadline | days left."
+                }
+              },
+              "Reply_tasks": {
+                "type": "Response",
+                "kind": "Skills",
+                "runAfter": {
+                  "List_task_lines": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": {
+                  "statusCode": 200,
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "taskid": {
+                        "title": "TaskId",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "taskname": {
+                        "title": "TaskName",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "tasktype": {
+                        "title": "TaskType",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "owner": {
+                        "title": "Owner",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "status": {
+                        "title": "Status",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "startdate": {
+                        "title": "StartDate",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "deadline": {
+                        "title": "Deadline",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "daysleft": {
+                        "title": "DaysLeft",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "folderurl": {
+                        "title": "FolderUrl",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "progress": {
+                        "title": "Progress",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "playbookurl": {
+                        "title": "PlaybookUrl",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "tasktypeownername": {
+                        "title": "TaskTypeOwnerName",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "tasks": {
+                        "title": "Tasks",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      },
+                      "message": {
+                        "title": "Message",
+                        "type": "string",
+                        "x-ms-dynamically-added": true
+                      }
+                    }
+                  },
+                  "body": {
+                    "taskid": "",
+                    "taskname": "",
+                    "tasktype": "",
+                    "owner": "",
+                    "status": "",
+                    "startdate": "",
+                    "deadline": "",
+                    "daysleft": "",
+                    "folderurl": "",
+                    "progress": "",
+                    "playbookurl": "",
+                    "tasktypeownername": "",
+                    "tasks": "@{join(body('List_task_lines'), decodeUriComponent('%0A'))}",
+                    "message": "@{concat(if(empty(body('List_task_lines')), 'No tasks match.', concat(string(length(body('List_task_lines'))), ' task(s).')), ' ', concat('You see your own tasks', if(empty(body('List_my_type_names')), '', concat(' and all tasks of the types you own (', join(body('List_my_type_names'), ', '), ')')), '.'))}"
+                  }
+                },
+                "description": "Returns the task lines and the caller's scope to the agent.",
+                "metadata": {
+                  "description": "Returns the task lines and the caller's scope to the agent."
+                }
+              }
+            }
+          },
+          "description": "With a TaskId: details of that task. Without: a list (Filter = open, overdue, all or a task type key).",
+          "metadata": {
+            "description": "With a TaskId: details of that task. Without: a list (Filter = open, overdue, all or a task type key)."
+          }
+        }
+      },
+      "outputs": {},
+      "metadata": {
+        "telemetryMetadata": {
+          "creationSource": "WorkflowDesigner",
+          "modifiedSources": "WorkflowDesigner"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

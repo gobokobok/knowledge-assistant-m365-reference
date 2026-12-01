@@ -1,0 +1,11 @@
+<botcomponent schemaname="nwb_knowledgeassistant_GWtkOG.tool.Processartefacts_H9K">
+  <componenttype>9</componenttype>
+  <description>Turns the confirmed code files of a just-submitted task into code cards and attaches them to the same approval. Call it once, right after Submit case card asks for it, with the same TaskId. It replies at once and works in the background.</description>
+  <iscustomizable>0</iscustomizable>
+  <name>Process artefacts</name>
+  <parentbotid>
+    <schemaname>nwb_knowledgeassistant_GWtkOG</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

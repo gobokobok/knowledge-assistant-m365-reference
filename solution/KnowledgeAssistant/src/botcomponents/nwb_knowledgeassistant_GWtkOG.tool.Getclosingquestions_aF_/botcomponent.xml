@@ -1,0 +1,11 @@
+<botcomponent schemaname="nwb_knowledgeassistant_GWtkOG.tool.Getclosingquestions_aF_">
+  <componenttype>9</componenttype>
+  <description>Checks that a task can be closed and returns its name, type, owner, status, folder link, the files in its folder, the retrospective questions for its task type and the approver. Call it once at the start of closing a task.</description>
+  <iscustomizable>0</iscustomizable>
+  <name>Get closing questions</name>
+  <parentbotid>
+    <schemaname>nwb_knowledgeassistant_GWtkOG</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

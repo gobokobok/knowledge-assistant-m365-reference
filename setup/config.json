@@ -1,0 +1,589 @@
+{
+  "site": {
+    "title": "Knowledge Hub",
+    "path": "/sites/knowledge-hub",
+    "lcid": 1033,
+    "members": [
+      "anna",
+      "martins",
+      "ilze"
+    ]
+  },
+  "choices": {
+    "Department": [
+      "Data Science",
+      "Finance",
+      "Risk"
+    ],
+    "TaskStatus": [
+      "Planned",
+      "In progress",
+      "Closing",
+      "Closed"
+    ],
+    "CreatedVia": [
+      "Agent",
+      "Manual"
+    ],
+    "ItemKind": [
+      "Case card",
+      "Playbook",
+      "Code card"
+    ],
+    "SensitivityLabel": [
+      "Public",
+      "Internal",
+      "Confidential",
+      "Strictly Confidential"
+    ],
+    "CardStatus": [
+      "Draft",
+      "Approved",
+      "Superseded"
+    ],
+    "QuestionStatus": [
+      "New",
+      "Assigned",
+      "Answered"
+    ],
+    "CardStage": [
+      "Kickoff",
+      "Milestone",
+      "Closure"
+    ],
+    "DraftStatus": [
+      "Draft",
+      "Rejected"
+    ],
+    "ArtefactStatus": [
+      "None",
+      "Pending",
+      "Ready",
+      "Failed"
+    ]
+  },
+  "lists": [
+    {
+      "key": "TaskTypes",
+      "title": "Task Types",
+      "url": "Lists/TaskTypes",
+      "template": "GenericList",
+      "titleDisplayName": "Key",
+      "fields": [
+        {
+          "name": "DisplayName",
+          "type": "Text",
+          "internalName": "TaskTypeDisplayName",
+          "note": "'DisplayName' clashes with the built-in ListItem.DisplayName property, so the internal name differs"
+        },
+        {
+          "name": "Department",
+          "type": "Choice",
+          "choices": "Department"
+        },
+        {
+          "name": "TaskTypeOwner",
+          "type": "User"
+        },
+        {
+          "name": "TemplateFolderUrl",
+          "type": "URL"
+        },
+        {
+          "name": "CurrentPlaybookUrl",
+          "type": "URL"
+        },
+        {
+          "name": "RetroQuestions",
+          "type": "Note"
+        },
+        {
+          "name": "Active",
+          "type": "Boolean"
+        }
+      ]
+    },
+    {
+      "key": "TaskRegister",
+      "title": "Task Register",
+      "url": "Lists/TaskRegister",
+      "template": "GenericList",
+      "titleDisplayName": "TaskId",
+      "fields": [
+        {
+          "name": "TaskName",
+          "type": "Text"
+        },
+        {
+          "name": "TaskType",
+          "type": "Lookup",
+          "lookupList": "TaskTypes"
+        },
+        {
+          "name": "Owner",
+          "type": "User"
+        },
+        {
+          "name": "OriginalOwner",
+          "type": "Text"
+        },
+        {
+          "name": "Department",
+          "type": "Choice",
+          "choices": "Department"
+        },
+        {
+          "name": "StartDate",
+          "type": "Date"
+        },
+        {
+          "name": "Deadline",
+          "type": "Date"
+        },
+        {
+          "name": "Status",
+          "type": "Choice",
+          "choices": "TaskStatus"
+        },
+        {
+          "name": "FolderUrl",
+          "type": "URL"
+        },
+        {
+          "name": "CardUrl",
+          "type": "URL"
+        },
+        {
+          "name": "CreatedVia",
+          "type": "Choice",
+          "choices": "CreatedVia"
+        }
+      ],
+      "indexed": [
+        "Title",
+        "TaskType",
+        "Status",
+        "Owner"
+      ]
+    },
+    {
+      "key": "Templates",
+      "title": "Templates",
+      "url": "Templates",
+      "template": "DocumentLibrary",
+      "fields": []
+    },
+    {
+      "key": "TaskWorkspaces",
+      "title": "Task Workspaces",
+      "url": "TaskWorkspaces",
+      "template": "DocumentLibrary",
+      "fields": [
+        {
+          "name": "TaskId",
+          "type": "Text"
+        },
+        {
+          "name": "TaskType",
+          "type": "Text"
+        },
+        {
+          "name": "Owner",
+          "type": "User"
+        },
+        {
+          "name": "Status",
+          "type": "Choice",
+          "choices": "TaskStatus"
+        }
+      ]
+    },
+    {
+      "key": "KnowledgeLibrary",
+      "title": "Knowledge Library",
+      "url": "KnowledgeLibrary",
+      "template": "DocumentLibrary",
+      "fields": [
+        {
+          "name": "ItemKind",
+          "type": "Choice",
+          "choices": "ItemKind"
+        },
+        {
+          "name": "TaskType",
+          "type": "Text"
+        },
+        {
+          "name": "TaskId",
+          "type": "Text"
+        },
+        {
+          "name": "Department",
+          "type": "Choice",
+          "choices": "Department"
+        },
+        {
+          "name": "SensitivityLabel",
+          "type": "Choice",
+          "choices": "SensitivityLabel"
+        },
+        {
+          "name": "CardStatus",
+          "type": "Choice",
+          "choices": "CardStatus"
+        },
+        {
+          "name": "CardStage",
+          "type": "Choice",
+          "choices": "CardStage",
+          "default": "Closure"
+        },
+        {
+          "name": "Owner",
+          "type": "User"
+        },
+        {
+          "name": "CompletedDate",
+          "type": "Date"
+        },
+        {
+          "name": "PlaybookVersion",
+          "type": "Text"
+        },
+        {
+          "name": "SourceFolderUrl",
+          "type": "URL"
+        },
+        {
+          "name": "ApprovedBy",
+          "type": "User"
+        },
+        {
+          "name": "ApprovedOn",
+          "type": "Date"
+        }
+      ],
+      "indexed": [
+        "TaskId",
+        "TaskType",
+        "CardStage"
+      ]
+    },
+    {
+      "key": "UnansweredQuestions",
+      "title": "Unanswered Questions",
+      "url": "Lists/UnansweredQuestions",
+      "template": "GenericList",
+      "titleDisplayName": "Question",
+      "fields": [
+        {
+          "name": "AskedBy",
+          "type": "User"
+        },
+        {
+          "name": "AskedOn",
+          "type": "Date"
+        },
+        {
+          "name": "TaskType",
+          "type": "Text"
+        },
+        {
+          "name": "Status",
+          "type": "Choice",
+          "choices": "QuestionStatus"
+        }
+      ]
+    },
+    {
+      "key": "CardDrafts",
+      "title": "Card Drafts",
+      "url": "CardDrafts",
+      "template": "DocumentLibrary",
+      "noCrawl": true,
+      "note": "Drafts awaiting approval. Not an agent knowledge source and excluded from search (NoCrawl), so drafts are never answerable.",
+      "fields": [
+        {
+          "name": "ItemKind",
+          "type": "Choice",
+          "choices": "ItemKind"
+        },
+        {
+          "name": "TaskType",
+          "type": "Text"
+        },
+        {
+          "name": "TaskId",
+          "type": "Text"
+        },
+        {
+          "name": "Department",
+          "type": "Choice",
+          "choices": "Department"
+        },
+        {
+          "name": "SensitivityLabel",
+          "type": "Choice",
+          "choices": "SensitivityLabel"
+        },
+        {
+          "name": "CardStatus",
+          "type": "Choice",
+          "choices": "DraftStatus"
+        },
+        {
+          "name": "CardStage",
+          "type": "Choice",
+          "choices": "CardStage",
+          "default": "Closure"
+        },
+        {
+          "name": "Owner",
+          "type": "User"
+        },
+        {
+          "name": "CompletedDate",
+          "type": "Date"
+        },
+        {
+          "name": "PlaybookVersion",
+          "type": "Text"
+        },
+        {
+          "name": "SourceFolderUrl",
+          "type": "URL"
+        },
+        {
+          "name": "ApprovedBy",
+          "type": "User"
+        },
+        {
+          "name": "ApprovedOn",
+          "type": "Date"
+        },
+        {
+          "name": "ReviewComments",
+          "type": "Note"
+        },
+        {
+          "name": "Artefacts",
+          "type": "Note"
+        },
+        {
+          "name": "ArtefactStatus",
+          "type": "Choice",
+          "choices": "ArtefactStatus",
+          "default": "None"
+        }
+      ]
+    }
+  ],
+  "folders": {
+    "Templates": {
+      "credit_risk_model_update": {
+        "01 Data": "Data extracts, default definition and sample checks for the model update.",
+        "02 Development": "Notebooks and SQL for vintage analysis, feature engineering and modelling.",
+        "03 Validation": "Model documentation, validation report and findings with their fixes.",
+        "04 Implementation": "Feature-fetching logic, implementation notebook and test cases.",
+        "05 Reporting": "Performance monitoring report and model committee material."
+      },
+      "weekly_management_report": {
+        "01 Data extract": "Queries and extracts that feed the weekly report.",
+        "02 Analysis": "Working analysis, checks and commentary drafts.",
+        "03 Report": "The report itself and its charts.",
+        "04 Distribution": "Distribution list, sent versions and follow-up questions."
+      },
+      "transaction_categorization_change": {
+        "01 Request": "The change request, business reason and CHG reference.",
+        "02 Rules and dictionary": "Keyword, criteria and dictionary updates (SQL scripts).",
+        "03 Testing": "Test cases and before/after categorization results.",
+        "04 Release": "Release notes, change log entry and verification."
+      },
+      "_Card template": {}
+    },
+    "TaskWorkspaces": {
+      "credit_risk_model_update": {},
+      "weekly_management_report": {},
+      "transaction_categorization_change": {}
+    },
+    "KnowledgeLibrary": {
+      "Case cards": {},
+      "Playbooks": {},
+      "Code": {}
+    },
+    "CardDrafts": {
+      "_Ready": {
+        "Code": {}
+      },
+      "Code": {}
+    }
+  },
+  "seed": {
+    "TaskTypes": [
+      {
+        "Title": "credit_risk_model_update",
+        "DisplayName": "Credit risk model update",
+        "Department": "Data Science",
+        "TaskTypeOwner": "ilze",
+        "Active": true,
+        "RetroQuestions": [
+          "What was different about this model update compared with earlier ones?",
+          "Which key decisions did you make (data window, OOT period, default definition, method), and why?",
+          "What issues came up in validation, and how were they fixed?",
+          "What would you do differently next time?",
+          "Which notebooks, scripts or documents can be reused for the next update?"
+        ]
+      },
+      {
+        "Title": "weekly_management_report",
+        "DisplayName": "Weekly management report",
+        "Department": "Finance",
+        "TaskTypeOwner": "ilze",
+        "Active": true,
+        "RetroQuestions": [
+          "Which data sources were late, missing or changed this period?",
+          "Which numbers needed manual adjustment or reconciliation, and why?",
+          "Which questions did management ask after the report went out?",
+          "What could be automated or simplified for next week?",
+          "Did any definition or KPI change that the next report must reflect?"
+        ]
+      },
+      {
+        "Title": "transaction_categorization_change",
+        "DisplayName": "Transaction categorization change",
+        "Department": "Data Science",
+        "TaskTypeOwner": "ilze",
+        "Active": true,
+        "RetroQuestions": [
+          "What triggered the change, and which categories were affected?",
+          "Which keywords, criteria or dictionary entries did you add or change?",
+          "How did you test it, and what did the before/after comparison show?",
+          "Was a CHG entry and change log record created, and is anything missing?",
+          "What side effects or edge cases should the next person watch for?"
+        ]
+      }
+    ],
+    "TaskRegister": [
+      {
+        "Title": "T-2024-03",
+        "TaskName": "Baltic consumer behaviour scorecard v1",
+        "TaskType": "credit_risk_model_update",
+        "Owner": "anna",
+        "OriginalOwner": "M. Kalniņš",
+        "Department": "Data Science",
+        "StartDate": "2024-03-01",
+        "Deadline": "2024-09-30",
+        "Status": "Closed",
+        "CreatedVia": "Manual"
+      },
+      {
+        "Title": "T-2025-01",
+        "TaskName": "LV credit card application scorecard recalibration",
+        "TaskType": "credit_risk_model_update",
+        "Owner": "ilze",
+        "OriginalOwner": "J. Ozola",
+        "Department": "Data Science",
+        "StartDate": "2025-01-01",
+        "Deadline": "2025-04-30",
+        "Status": "Closed",
+        "CreatedVia": "Manual"
+      },
+      {
+        "Title": "T-2025-07",
+        "TaskName": "LT/EE consumer loan PD model update",
+        "TaskType": "credit_risk_model_update",
+        "Owner": "anna",
+        "OriginalOwner": "K. Tamm",
+        "Department": "Data Science",
+        "StartDate": "2025-06-01",
+        "Deadline": "2025-11-30",
+        "Status": "Closed",
+        "CreatedVia": "Manual"
+      }
+    ]
+  },
+  "content": {
+    "sourceRoot": "../kb-demo",
+    "library": "KnowledgeLibrary",
+    "approvedBy": "ilze",
+    "approvedAfterDays": 5,
+    "department": "Data Science",
+    "nameMap": {
+      "M. Kalniņš": "Anna",
+      "J. Ozola": "Ilze",
+      "K. Tamm": "Anna",
+      "I. Krūmiņa": "Ilze"
+    },
+    "items": [
+      {
+        "kind": "Case card",
+        "taskId": "T-2024-03",
+        "source": "kb/cards/T-2024-03",
+        "folder": "Case cards",
+        "fileName": "T-2024-03 – Baltic consumer behaviour scorecard v1.docx",
+        "owner": "anna",
+        "stage": "Closure"
+      },
+      {
+        "kind": "Case card",
+        "taskId": "T-2025-01",
+        "source": "kb/cards/T-2025-01",
+        "folder": "Case cards",
+        "fileName": "T-2025-01 – LV credit card application scorecard recalibration.docx",
+        "owner": "ilze",
+        "stage": "Closure"
+      },
+      {
+        "kind": "Case card",
+        "taskId": "T-2025-07",
+        "source": "kb/cards/T-2025-07",
+        "folder": "Case cards",
+        "fileName": "T-2025-07 – LT-EE consumer loan PD model update.docx",
+        "owner": "anna",
+        "stage": "Closure"
+      },
+      {
+        "kind": "Playbook",
+        "taskType": "credit_risk_model_update",
+        "source": "kb/playbooks/credit_risk_model_update/v1",
+        "folder": "Playbooks",
+        "fileName": "Playbook – credit_risk_model_update – v1.docx",
+        "owner": "ilze",
+        "playbookVersion": "1",
+        "approvedOn": "2026-11-02"
+      }
+    ],
+    "files": [
+      {
+        "library": "Templates",
+        "folder": "_Card template",
+        "fileName": "Case card template.docx",
+        "source": "content/templates/Case card template.docx"
+      },
+      {
+        "library": "Templates",
+        "folder": "_Card template",
+        "fileName": "Code card template.docx",
+        "source": "content/templates/Code card template.docx"
+      },
+      {
+        "library": "TaskWorkspaces",
+        "folder": "credit_risk_model_update/T-2026-02 - LT credit card scorecard update/02 Development",
+        "fileName": "DEFAULT_DEFINITION.sql",
+        "source": "content/artefacts/T-2026-02/02 Development/DEFAULT_DEFINITION.sql"
+      },
+      {
+        "library": "TaskWorkspaces",
+        "folder": "credit_risk_model_update/T-2026-02 - LT credit card scorecard update/02 Development",
+        "fileName": "2_FEATURE_ENGINEERING.ipynb",
+        "source": "content/artefacts/T-2026-02/02 Development/2_FEATURE_ENGINEERING.ipynb"
+      },
+      {
+        "library": "TaskWorkspaces",
+        "folder": "credit_risk_model_update/T-2026-02 - LT credit card scorecard update/03 Validation",
+        "fileName": "Validation summary.pptx",
+        "source": "content/artefacts/T-2026-02/03 Validation/Validation summary.pptx"
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+<botcomponent schemaname="nwb_knowledgeassistant_GWtkOG.TaskTypes_gBgrb8_C7a1cDYRIEMVlS">
+  <componenttype>16</componenttype>
+  <description>Catalogue of task types: task-type owner, folder template, current playbook, closing questions.</description>
+  <iscustomizable>0</iscustomizable>
+  <name>TaskTypes</name>
+  <parentbotid>
+    <schemaname>nwb_knowledgeassistant_GWtkOG</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

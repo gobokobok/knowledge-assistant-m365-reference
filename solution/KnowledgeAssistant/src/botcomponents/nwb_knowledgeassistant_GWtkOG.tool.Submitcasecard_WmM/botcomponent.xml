@@ -1,0 +1,11 @@
+<botcomponent schemaname="nwb_knowledgeassistant_GWtkOG.tool.Submitcasecard_WmM">
+  <componenttype>9</componenttype>
+  <description>Creates the case card draft from the task owner's confirmed answers and sends it to the task-type owner for approval. Call it only after the owner has confirmed the draft, and only once per request.</description>
+  <iscustomizable>0</iscustomizable>
+  <name>Submit case card</name>
+  <parentbotid>
+    <schemaname>nwb_knowledgeassistant_GWtkOG</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

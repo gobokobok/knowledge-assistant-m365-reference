@@ -1,0 +1,45 @@
+kind: WorkflowTool
+workflowId: 6e5f1178-9145-977c-3176-da756d02e13b
+toolInputs:
+  - name: text
+    displayName: TaskId
+    description: TaskId from the Task Register, format T-yyyy-nn, e.g. T-2026-01. Ask the user if they did not give it.
+
+toolOutputs:
+  - name: taskname
+    displayName: TaskName
+
+  - name: tasktype
+    displayName: TaskType
+
+  - name: tasktypedisplayname
+    displayName: TaskTypeDisplayName
+
+  - name: owner
+    displayName: Owner
+
+  - name: owneremail
+    displayName: OwnerEmail
+
+  - name: status
+    displayName: Status
+
+  - name: folderurl
+    displayName: FolderUrl
+
+  - name: files
+    displayName: Files
+
+  - name: retroquestions
+    displayName: RetroQuestions
+
+  - name: tasktypeownername
+    displayName: TaskTypeOwnerName
+
+  - name: message
+    displayName: Message
+
+connectionProperties:
+  $kind: ConnectionProperties
+  diagnostics:
+  mode: Invoker

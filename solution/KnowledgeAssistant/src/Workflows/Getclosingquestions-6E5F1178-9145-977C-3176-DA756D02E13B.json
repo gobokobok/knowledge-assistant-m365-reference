@@ -1,0 +1,718 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "api": {
+          "name": "shared_sharepointonline"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "nwb_sharedsharepointonline_45c8c"
+        },
+        "runtimeSource": "invoker"
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "KB Site (nwb_KBSite)": {
+          "defaultValue": "https://<tenant>.sharepoint.com/sites/knowledge-hub",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_KBSite"
+          }
+        },
+        "Task Types list (nwb_TaskTypeslist)": {
+          "defaultValue": "Task Types",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskTypeslist"
+          }
+        },
+        "Task Register list (nwb_TaskRegisterlist)": {
+          "defaultValue": "Task Register",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskRegisterlist"
+          }
+        },
+        "Templates library (nwb_Templateslibrary)": {
+          "defaultValue": "Templates",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_Templateslibrary"
+          }
+        },
+        "Task Workspaces library (nwb_TaskWorkspaceslibrary)": {
+          "defaultValue": "Task Workspaces",
+          "type": "String",
+          "metadata": {
+            "schemaName": "nwb_TaskWorkspaceslibrary"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "TaskId",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true,
+                  "description": "TaskId from the Task Register, e.g. T-2026-01"
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Get_task": {
+          "type": "OpenApiConnection",
+          "description": "Reads the Task Register row for the TaskId: name, status, owner, task type and folder link.",
+          "runAfter": {},
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Register list (nwb_TaskRegisterlist)'), '''', '''''')}')/items?$filter=Title eq '@{replace(triggerBody()?['text'], '''', '''''')}'&$select=Id,Title,TaskName,Status,Department,FolderUrl,Owner/Title,Owner/EMail,TaskType/Id,TaskType/Title&$expand=Owner,TaskType&$top=1",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Reads the Task Register row for the TaskId: name, status, owner, task type and folder link."
+          }
+        },
+        "Check_task_exists": {
+          "type": "If",
+          "runAfter": {
+            "Get_task": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "equals": [
+              "@length(body('Get_task')?['value'])",
+              0
+            ]
+          },
+          "actions": {
+            "Reply_unknown_task": {
+              "type": "Response",
+              "kind": "Skills",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 200,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taskname": {
+                      "title": "TaskName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktype": {
+                      "title": "TaskType",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktypedisplayname": {
+                      "title": "TaskTypeDisplayName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "owner": {
+                      "title": "Owner",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "owneremail": {
+                      "title": "OwnerEmail",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "status": {
+                      "title": "Status",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "folderurl": {
+                      "title": "FolderUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "files": {
+                      "title": "Files",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "artefacts": {
+                      "title": "Artefacts",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "retroquestions": {
+                      "title": "RetroQuestions",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktypeownername": {
+                      "title": "TaskTypeOwnerName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                },
+                "body": {
+                  "taskname": "",
+                  "tasktype": "",
+                  "tasktypedisplayname": "",
+                  "owner": "",
+                  "owneremail": "",
+                  "status": "",
+                  "folderurl": "",
+                  "files": "",
+                  "artefacts": "",
+                  "retroquestions": "",
+                  "tasktypeownername": "",
+                  "message": "@concat('Task ''', triggerBody()?['text'], ''' is not in the Task Register.')"
+                }
+              },
+              "description": "Tells the agent the TaskId is unknown.",
+              "metadata": {
+                "description": "Tells the agent the TaskId is unknown."
+              }
+            },
+            "Stop_unknown_task": {
+              "type": "Terminate",
+              "runAfter": {
+                "Reply_unknown_task": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "description": "Ends the run after the reply.",
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "description": "Stops with a message if the TaskId is not in the Task Register.",
+          "metadata": {
+            "description": "Stops with a message if the TaskId is not in the Task Register."
+          }
+        },
+        "Get_task_details": {
+          "type": "Compose",
+          "inputs": "@first(body('Get_task')?['value'])",
+          "runAfter": {
+            "Check_task_exists": [
+              "Succeeded"
+            ]
+          },
+          "description": "The found Task Register row, used by the steps below.",
+          "metadata": {
+            "description": "The found Task Register row, used by the steps below."
+          }
+        },
+        "Get_task_type": {
+          "type": "OpenApiConnection",
+          "description": "Reads the task type: display name, retrospective questions and task-type owner (the approver).",
+          "runAfter": {
+            "Get_task_details": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists/GetByTitle('@{replace(parameters('Task Types list (nwb_TaskTypeslist)'), '''', '''''')}')/items(@{outputs('Get_task_details')?['TaskType']?['Id']})?$select=Title,TaskTypeDisplayName,RetroQuestions,TaskTypeOwner/Title,TaskTypeOwner/EMail&$expand=TaskTypeOwner",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Reads the task type: display name, retrospective questions and task-type owner (the approver)."
+          }
+        },
+        "Check_task_in_progress": {
+          "type": "If",
+          "runAfter": {
+            "Get_task_type": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "not": {
+              "equals": [
+                "@outputs('Get_task_details')?['Status']",
+                "In progress"
+              ]
+            }
+          },
+          "actions": {
+            "Reply_not_in_progress": {
+              "type": "Response",
+              "kind": "Skills",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 200,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taskname": {
+                      "title": "TaskName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktype": {
+                      "title": "TaskType",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktypedisplayname": {
+                      "title": "TaskTypeDisplayName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "owner": {
+                      "title": "Owner",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "owneremail": {
+                      "title": "OwnerEmail",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "status": {
+                      "title": "Status",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "folderurl": {
+                      "title": "FolderUrl",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "files": {
+                      "title": "Files",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "artefacts": {
+                      "title": "Artefacts",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "retroquestions": {
+                      "title": "RetroQuestions",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "tasktypeownername": {
+                      "title": "TaskTypeOwnerName",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string",
+                      "x-ms-dynamically-added": true
+                    }
+                  }
+                },
+                "body": {
+                  "taskname": "@{outputs('Get_task_details')?['TaskName']}",
+                  "tasktype": "@{outputs('Get_task_details')?['TaskType']?['Title']}",
+                  "tasktypedisplayname": "@{body('Get_task_type')?['TaskTypeDisplayName']}",
+                  "owner": "@{outputs('Get_task_details')?['Owner']?['Title']}",
+                  "owneremail": "@{outputs('Get_task_details')?['Owner']?['EMail']}",
+                  "status": "@{outputs('Get_task_details')?['Status']}",
+                  "folderurl": "@{coalesce(outputs('Get_task_details')?['FolderUrl']?['Url'], '')}",
+                  "files": "",
+                  "artefacts": "",
+                  "retroquestions": "",
+                  "tasktypeownername": "@{coalesce(body('Get_task_type')?['TaskTypeOwner']?['Title'], '')}",
+                  "message": "@concat('Task ', triggerBody()?['text'], ' is ', outputs('Get_task_details')?['Status'], ', so it cannot be closed now.')"
+                }
+              },
+              "description": "Tells the agent the task's status, so it can explain why it can't be closed now.",
+              "metadata": {
+                "description": "Tells the agent the task's status, so it can explain why it can't be closed now."
+              }
+            },
+            "Stop_not_in_progress": {
+              "type": "Terminate",
+              "runAfter": {
+                "Reply_not_in_progress": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Succeeded"
+              },
+              "description": "Ends the run after the reply.",
+              "metadata": {
+                "description": "Ends the run after the reply."
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "description": "Stops with a message if the task is not In progress (only open tasks can be closed).",
+          "metadata": {
+            "description": "Stops with a message if the task is not In progress (only open tasks can be closed)."
+          }
+        },
+        "Build_folder_path": {
+          "type": "Compose",
+          "inputs": "@decodeUriComponent(uriPath(coalesce(outputs('Get_task_details')?['FolderUrl']?['Url'], '')))",
+          "runAfter": {
+            "Check_task_in_progress": [
+              "Succeeded"
+            ]
+          },
+          "description": "Server-relative path of the task folder, decoded from the folder link in the Task Register.",
+          "metadata": {
+            "description": "Server-relative path of the task folder, decoded from the folder link in the Task Register."
+          }
+        },
+        "List_task_files": {
+          "type": "OpenApiConnection",
+          "description": "Lists the files in the task folder and in its subfolders (two levels).",
+          "runAfter": {
+            "Build_folder_path": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('KB Site (nwb_KBSite)')",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/GetFolderByServerRelativePath(decodedurl='@{replace(outputs('Build_folder_path'), '''', '''''')}')?$expand=Files,Folders,Folders/Files&$select=Files/Name,Folders/Name,Folders/Files/Name,Folders/Files/ServerRelativeUrl,Folders/Files/TimeLastModified",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "metadata": {
+            "description": "Lists the files in the task folder and in its subfolders (two levels)."
+          }
+        },
+        "List_top_files": {
+          "type": "Select",
+          "runAfter": {
+            "List_task_files": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "from": "@body('List_task_files')?['Files']",
+            "select": "@item()?['Name']"
+          },
+          "description": "File names directly in the task folder.",
+          "metadata": {
+            "description": "File names directly in the task folder."
+          }
+        },
+        "Init_file_list": {
+          "type": "InitializeVariable",
+          "runAfter": {
+            "List_top_files": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "variables": [
+              {
+                "name": "FileList",
+                "type": "array",
+                "value": "@body('List_top_files')"
+              }
+            ]
+          },
+          "description": "Starts the file list with the top-level files.",
+          "metadata": {
+            "description": "Starts the file list with the top-level files."
+          }
+        },
+        "Init_artefacts": {
+          "type": "InitializeVariable",
+          "runAfter": {
+            "Init_file_list": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "variables": [
+              {
+                "name": "Artefacts",
+                "type": "array",
+                "value": []
+              }
+            ]
+          },
+          "description": "Starts the artefact list (code files to turn into code cards, slides to link).",
+          "metadata": {
+            "description": "Starts the artefact list (code files to turn into code cards, slides to link)."
+          }
+        },
+        "List_subfolder_files": {
+          "type": "Foreach",
+          "foreach": "@body('List_task_files')?['Folders']",
+          "runAfter": {
+            "Init_artefacts": [
+              "Succeeded"
+            ]
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "repetitions": 1
+            }
+          },
+          "actions": {
+            "Subfolder_file_names": {
+              "type": "Select",
+              "runAfter": {},
+              "inputs": {
+                "from": "@items('List_subfolder_files')?['Files']",
+                "select": "@item()?['Name']"
+              },
+              "description": "File names in this subfolder.",
+              "metadata": {
+                "description": "File names in this subfolder."
+              }
+            },
+            "Add_subfolder_line": {
+              "type": "AppendToArrayVariable",
+              "runAfter": {
+                "Subfolder_file_names": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "name": "FileList",
+                "value": "@concat(items('List_subfolder_files')?['Name'], ': ', if(empty(body('Subfolder_file_names')), '(empty)', join(body('Subfolder_file_names'), ', ')))"
+              },
+              "description": "Adds one line per subfolder: '<folder>: <file>, <file>'.",
+              "metadata": {
+                "description": "Adds one line per subfolder: '<folder>: <file>, <file>'."
+              }
+            },
+            "Find_artefact_files": {
+              "type": "Query",
+              "runAfter": {
+                "Add_subfolder_line": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@items('List_subfolder_files')?['Files']",
+                "where": "@contains(createArray('sql', 'ipynb', 'pptx'), last(split(toLower(item()?['Name']), '.')))"
+              },
+              "description": "Artefacts in this subfolder: .sql and .ipynb become code cards, .pptx is linked.",
+              "metadata": {
+                "description": "Artefacts in this subfolder: .sql and .ipynb become code cards, .pptx is linked."
+              }
+            },
+            "Add_artefacts": {
+              "type": "Foreach",
+              "foreach": "@body('Find_artefact_files')",
+              "runAfter": {
+                "Find_artefact_files": [
+                  "Succeeded"
+                ]
+              },
+              "actions": {
+                "Add_artefact": {
+                  "type": "AppendToArrayVariable",
+                  "runAfter": {},
+                  "inputs": {
+                    "name": "Artefacts",
+                    "value": {
+                      "name": "@items('Add_artefacts')?['Name']",
+                      "folder": "@items('List_subfolder_files')?['Name']",
+                      "type": "@last(split(toLower(items('Add_artefacts')?['Name']), '.'))",
+                      "path": "@items('Add_artefacts')?['ServerRelativeUrl']",
+                      "modified": "@items('Add_artefacts')?['TimeLastModified']",
+                      "action": "@if(endsWith(toLower(items('Add_artefacts')?['Name']), '.pptx'), 'link', 'code card')"
+                    }
+                  },
+                  "description": "Adds one artefact: name, folder, type, path, modified, action.",
+                  "metadata": {
+                    "description": "Adds one artefact: name, folder, type, path, modified, action."
+                  }
+                }
+              },
+              "description": "Adds each artefact of this subfolder to the list.",
+              "metadata": {
+                "description": "Adds each artefact of this subfolder to the list."
+              }
+            }
+          },
+          "description": "Goes through the subfolders (e.g. 01 Data … 05 Reporting) and lists their files.",
+          "metadata": {
+            "description": "Goes through the subfolders (e.g. 01 Data … 05 Reporting) and lists their files."
+          }
+        },
+        "Reply_to_agent": {
+          "type": "Response",
+          "kind": "Skills",
+          "runAfter": {
+            "List_subfolder_files": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "statusCode": 200,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "taskname": {
+                  "title": "TaskName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "tasktype": {
+                  "title": "TaskType",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "tasktypedisplayname": {
+                  "title": "TaskTypeDisplayName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "owner": {
+                  "title": "Owner",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "owneremail": {
+                  "title": "OwnerEmail",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "status": {
+                  "title": "Status",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "folderurl": {
+                  "title": "FolderUrl",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "files": {
+                  "title": "Files",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "artefacts": {
+                  "title": "Artefacts",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "retroquestions": {
+                  "title": "RetroQuestions",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "tasktypeownername": {
+                  "title": "TaskTypeOwnerName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                },
+                "message": {
+                  "title": "Message",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                }
+              }
+            },
+            "body": {
+              "taskname": "@{outputs('Get_task_details')?['TaskName']}",
+              "tasktype": "@{outputs('Get_task_details')?['TaskType']?['Title']}",
+              "tasktypedisplayname": "@{body('Get_task_type')?['TaskTypeDisplayName']}",
+              "owner": "@{outputs('Get_task_details')?['Owner']?['Title']}",
+              "owneremail": "@{outputs('Get_task_details')?['Owner']?['EMail']}",
+              "status": "@{outputs('Get_task_details')?['Status']}",
+              "folderurl": "@{coalesce(outputs('Get_task_details')?['FolderUrl']?['Url'], '')}",
+              "tasktypeownername": "@{coalesce(body('Get_task_type')?['TaskTypeOwner']?['Title'], '')}",
+              "files": "@{join(variables('FileList'), decodeUriComponent('%0A'))}",
+              "artefacts": "@{string(variables('Artefacts'))}",
+              "retroquestions": "@{coalesce(body('Get_task_type')?['RetroQuestions'], '')}",
+              "message": "@{concat('Task ', triggerBody()?['text'], ' (', outputs('Get_task_details')?['TaskName'], ') is In progress and can be closed. Approver: ', coalesce(body('Get_task_type')?['TaskTypeOwner']?['Title'], 'the task-type owner'), '.')}"
+            }
+          },
+          "description": "Returns the task, its files, the retrospective questions and the approver to the agent.",
+          "metadata": {
+            "description": "Returns the task, its files, the retrospective questions and the approver to the agent."
+          }
+        }
+      },
+      "outputs": {},
+      "metadata": {
+        "telemetryMetadata": {
+          "creationSource": "WorkflowDesigner",
+          "modifiedSources": "WorkflowDesigner"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}
